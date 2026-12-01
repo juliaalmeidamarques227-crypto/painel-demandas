@@ -45,8 +45,7 @@ duas telas:
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 pytest                                   # testes
-cp .env.example .env                     # preencha senha do admin e chaves
-export $(cat .env | xargs)
+cp .env.example .env                     # preencha senha do admin e chaves (lido sozinho)
 uvicorn app.main:app --reload            # abra http://localhost:8000
 ```
 
@@ -54,32 +53,56 @@ Para ver com dados de exemplo, rode com `DEMO=1` e o banco vazio (apague a pasta
 Os logins da demonstração são `rodrigo`, `ana`, `bruno`, `carla` e `diego`, todos com a
 senha `demo123`. A TV fica em `http://localhost:8000/tv?chave=<TV_CHAVE>`.
 
+## Instalação no escritório (sem nuvem)
+
+O jeito principal de usar é deixar o sistema ligado num computador do escritório que fica
+ligado o expediente todo. Os outros computadores e a TV acessam pela rede interna (Wi-Fi ou
+cabo). Não precisa de Render, de servidor pago nem de internet: os dados ficam no próprio
+escritório, no arquivo `dados/demandas.db`.
+
+1. Instale o [Python 3.12](https://www.python.org/downloads/) nesse computador e marque
+   **"Add python.exe to PATH"** na instalação.
+2. Baixe este projeto (botão **Code > Download ZIP** no GitHub) e descompacte, por exemplo
+   em `C:\PainelDemandas`.
+3. Dê dois cliques em **`iniciar.bat`**. Na primeira vez ele instala tudo, cria o arquivo
+   `.env` com a senha inicial do administrador e mostra o endereço, por exemplo
+   `http://192.168.0.15:8000`. Deixe a janela aberta.
+4. Nos outros computadores, abra esse endereço no navegador e entre com o login.
+5. Na primeira vez que rodar, o Windows pode perguntar sobre o Firewall: clique em
+   **Permitir acesso** (rede privada), senão os outros computadores não conseguem entrar.
+
+Para ligar sozinho quando o computador for ligado: aperte `Win + R`, digite
+`shell:startup` e coloque ali um atalho para o `iniciar.bat`.
+
+**Cópia de segurança:** copie o arquivo `dados/demandas.db` de vez em quando (pendrive,
+Google Drive). Para restaurar, é só colocar o arquivo de volta com o sistema desligado.
+
+**Dica:** peça ao responsável pela internet para fixar o IP desse computador no roteador
+(reserva de DHCP). Assim o endereço não muda e o link da TV continua funcionando.
+
 ## Como colocar na TV
 
 1. Entre como administrador, abra a aba **Equipe** e copie o **Link da TV**.
 2. Abra o link no navegador da TV (Smart TV, TV box, Chromecast com navegador ou um
    computador ligado na TV) e coloque em tela cheia (F11).
-3. Pronto: não precisa de login nem de mouse. Se a internet cair, o rodapé avisa e o
+3. Pronto: não precisa de login nem de mouse. Se a conexão cair, o rodapé avisa e o
    painel volta sozinho.
 
-Para trocar o link (por exemplo, se alguém de fora o recebeu), mude `TV_CHAVE` no servidor.
+Para trocar o link (por exemplo, se alguém de fora o recebeu), mude `TV_CHAVE` no `.env`
+e reinicie o sistema.
 
-## Publicação gratuita (Render + Neon)
+## Opcional: publicar na internet
 
-O disco dos planos gratuitos é apagado a cada reinício, então as demandas ficam num
-PostgreSQL gratuito do [Neon](https://neon.tech):
+Só é preciso se quiserem acessar de fora do escritório (home office, celular na rua).
+O `render.yaml` publica no plano gratuito do [Render](https://render.com) com o banco
+gratuito do [Neon](https://neon.tech) (no Render o disco é apagado a cada reinício, por
+isso o banco fica fora):
 
 1. No Neon, crie um projeto e copie a *connection string* (`postgresql://...`).
-2. No [Render](https://render.com): New > Blueprint, escolha este repositório.
-3. Preencha `ADMIN_SENHA` (senha inicial do Rodrigo) e `DATABASE_URL` (a do Neon).
-   `SECRET_KEY` e `TV_CHAVE` são geradas pelo próprio Render.
-4. Entre com `rodrigo` e a senha, cadastre a equipe na aba Equipe e pegue o link da TV.
+2. No Render: New > Blueprint, escolha este repositório e preencha `ADMIN_SENHA` e
+   `DATABASE_URL`. `SECRET_KEY` e `TV_CHAVE` são geradas pelo próprio Render.
 
-No plano gratuito o serviço "dorme" após 15 minutos sem acesso. Como a TV consulta o
-servidor a cada 20 segundos, ele fica acordado durante o expediente.
-
-O `Dockerfile` serve para outros serviços que aceitem contêiner (Railway, Fly.io, Cloud
-Run) ou para rodar num computador do próprio escritório.
+O `Dockerfile` serve para outros serviços que aceitem contêiner (Railway, Fly.io, Cloud Run).
 
 ## Como funciona
 
@@ -95,7 +118,9 @@ TV (tv.html) ──── ?chave= ───────►┘          │
 - `app/modelos.py`: tabelas `pessoas` e `demandas`.
 - `app/esquemas.py`: validação do que entra e sai da API.
 - `app/seguranca.py`: hash de senha com scrypt.
-- `app/banco.py`: conexão com SQLite (local) ou PostgreSQL (produção).
+- `app/banco.py`: conexão com SQLite (local) ou PostgreSQL (nuvem).
+- `app/config.py`: lê o arquivo `.env`.
+- `iniciar.bat` / `iniciar.sh`: instalam e ligam o sistema num computador do escritório.
 - `app/demo.py`: equipe e demandas fictícias para demonstração.
 - `app/static/`: telas em HTML, CSS e JavaScript puro (`index.html`, `tv.html`).
 - `tests/`: testes de acesso, demandas, regras do painel e senhas.
@@ -113,7 +138,9 @@ A documentação automática da API fica em `/docs`.
 | Login por sessão (cookie assinado) | Cada um fica logado no próprio computador; o histórico sabe quem mexeu | HTTP Basic (o navegador não "esquece" a senha) |
 | Senhas com scrypt + sal | Senha nunca fica salva; padrão da biblioteca do Python | guardar a senha |
 | Usuários no banco, admin inicial por variável | O Rodrigo cadastra a equipe pela tela, sem mexer no servidor | lista fixa em variável de ambiente |
-| SQLAlchemy com SQLite local e PostgreSQL em produção | Roda sem instalar nada no computador e não perde dados na nuvem | só SQLite (apagado a cada deploy) |
+| Roda num computador do escritório, na rede interna | Sem custo, sem depender de internet, dados ficam no escritório (LGPD) | nuvem obrigatória |
+| SQLAlchemy com SQLite local e PostgreSQL opcional | Um arquivo só para fazer backup; e, se um dia for para a nuvem, não perde dados | só PostgreSQL (exige servidor de banco) |
+| `iniciar.bat` com dois cliques | Qualquer pessoa do escritório liga o sistema, sem terminal | instruções de linha de comando |
 | Feitas somem do painel no dia seguinte | A TV mostra o que importa hoje; o histórico guarda tudo | apagar as feitas |
 | JavaScript puro, sem framework | Nada para compilar; abre em qualquer TV | React, Vue |
 | Testes com banco em memória | Cada regra vira um teste rápido e isolado | testar só no navegador |

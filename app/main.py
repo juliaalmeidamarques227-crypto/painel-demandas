@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import banco
+from .config import carregar_env
 from .banco import obter_sessao
 from .esquemas import (
     DemandaAlteracao, DemandaEntrada, DemandaSaida, Login, Painel,
@@ -34,6 +35,7 @@ from .modelos import Demanda, Pessoa, Status, agora
 from .painel import hoje_local, montar_painel, para_saida
 from .seguranca import conferir_senha, gerar_hash
 
+carregar_env()  # antes de ler qualquer variável
 log = logging.getLogger("painel")
 ESTATICOS = Path(__file__).parent / "static"
 
