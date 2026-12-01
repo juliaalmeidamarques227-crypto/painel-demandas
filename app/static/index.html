@@ -179,7 +179,7 @@
       <label>Setor <input name="setor" maxlength="60" placeholder="Ex.: Fiscal"></label>
       <label>Login <input name="login" maxlength="40" pattern="[a-z0-9._\-]+" title="Letras minúsculas, números, ponto ou traço" required></label>
       <label>Senha <input name="senha" type="password" minlength="6" autocomplete="new-password"></label>
-      <label>Cor da coluna <input name="cor" type="color" value="#1F5F70"></label>
+      <label>Cor da coluna (TV e quadro) <input name="cor" type="color" value="#1F7A8C"></label>
       <label>Ordem na TV <input name="ordem" type="number" value="0"></label>
       <label class="check"><input type="checkbox" name="no_painel" checked> Aparece na TV</label>
       <label class="check"><input type="checkbox" name="admin"> Administrador</label>
@@ -423,6 +423,15 @@ async function carregarEquipe() {
   $("link-tv").innerHTML = r.link ? `<a href="${esc(r.link)}" target="_blank">${esc(r.link)}</a>` : esc(r.aviso);
 }
 
+// Cores bem diferentes entre si, para cada coluna se destacar na TV
+const PALETA = ["#1F7A8C", "#C0392B", "#7D3C98", "#D68910", "#1E8449", "#2E86C1",
+                "#CB4335", "#B7950B", "#AF601A", "#117A65", "#A93226", "#5B2C6F"];
+
+function proximaCor() {
+  const usadas = new Set(estado.pessoas.map(p => p.cor.toUpperCase()));
+  return PALETA.find(c => !usadas.has(c)) || PALETA[estado.pessoas.length % PALETA.length];
+}
+
 function abrirPessoa(p) {
   const f = $("form-pessoa");
   f.reset();
@@ -437,6 +446,7 @@ function abrirPessoa(p) {
     for (const campo of ["no_painel", "admin", "ativo"]) f[campo].checked = p[campo];
   } else {
     f.ordem.value = estado.pessoas.length;
+    f.cor.value = proximaCor();
   }
   $("janela-pessoa").showModal();
 }
