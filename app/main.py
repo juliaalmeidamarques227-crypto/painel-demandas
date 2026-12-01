@@ -1,0 +1,280 @@
+"""Servidor web do painel de demandas.
+
+Rodar localmente:  uvicorn app.main:app --reload
+Variáveis de ambiente (veja .env.example):
+- ADMIN_LOGIN / ADMIN_SENHA: primeiro administrador, criado quando o banco está vazio.
+- SECRET_KEY: assina o cookie de login. Sem ela, todos saem do sistema a cada reinício.
+- TV_CHAVE: chave do link da TV (/tv?chave=...). A TV vê o painel sem fazer login.
+- DATABASE_URL: PostgreSQL em produção. Sem ela, usa SQLite em dados/demandas.db.
+- DEMO=1: preenche o banco vazio com uma equipe e demandas de exemplo.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import secrets
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+from starlette.middleware.sessions import SessionMiddleware
+
+from . import banco
+from .banco import obter_sessao
+from .esquemas import (
+    DemandaAlteracao, DemandaEntrada, DemandaSaida, Login, Painel,
+    PessoaAlteracao, PessoaEntrada, PessoaSaida, TrocaSenha,
+)
+from .modelos import Demanda, Pessoa, Status, agora
+from .painel import hoje_local, montar_painel, para_saida
+from .seguranca import conferir_senha, gerar_hash
+
+log = logging.getLogger("painel")
+ESTATICOS = Path(__file__).parent / "static"
+
+
+def criar_admin_inicial(sessao: Session) -> None:
+    """Na primeira vez (banco sem ninguém), cria o administrador pelas variáveis de ambiente."""
+    if sessao.scalar(select(func.count(Pessoa.id))):
+        return
+    login = os.environ.get("ADMIN_LOGIN", "rodrigo").strip().lower()
+    senha = os.environ.get("ADMIN_SENHA", "")
+    if not senha:
+        senha = secrets.token_urlsafe(9)
+        log.warning("ADMIN_SENHA não definida. Senha provisória de '%s': %s", login, senha)
+    sessao.add(Pessoa(nome=os.environ.get("ADMIN_NOME", login.title()), setor="Diretoria",
+                      login=login, senha_hash=gerar_hash(senha), admin=True,
+                      cor="#0B3A4A", ordem=0))
+    sessao.commit()
+
+
+@asynccontextmanager
+async def ciclo_de_vida(_: FastAPI):
+    if banco.motor is None:  # os testes já iniciam o banco em memória
+        banco.iniciar()
+    with banco.FabricaSessao() as sessao:
+        if os.environ.get("DEMO") == "1":
+            from .demo import popular
+            popular(sessao)
+        criar_admin_inicial(sessao)
+    yield
+
+
+app = FastAPI(title="Painel de Demandas", lifespan=ciclo_de_vida)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=os.environ.get("SECRET_KEY") or secrets.token_hex(32),
+    session_cookie="painel_sessao",
+    max_age=60 * 60 * 24 * 30,  # 30 dias logado no mesmo computador
+    same_site="lax",
+    https_only=os.environ.get("COOKIE_SEGURO") == "1",
+)
+app.mount("/static", StaticFiles(directory=ESTATICOS), name="static")
+
+
+# ---------- quem está usando ----------
+
+def usuario_logado(request: Request, sessao: Session = Depends(obter_sessao)) -> Pessoa:
+    pessoa_id = request.session.get("pessoa_id")
+    pessoa = sessao.get(Pessoa, pessoa_id) if pessoa_id else None
+    if pessoa is None or not pessoa.ativo:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Faça login para continuar.")
+    return pessoa
+
+
+def somente_admin(pessoa: Pessoa = Depends(usuario_logado)) -> Pessoa:
+    if not pessoa.admin:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Só o administrador pode fazer isso.")
+    return pessoa
+
+
+def chave_tv_valida(chave: str | None) -> bool:
+    esperada = os.environ.get("TV_CHAVE", "")
+    return bool(esperada and chave and secrets.compare_digest(esperada, chave))
+
+
+# ---------- páginas ----------
+
+@app.get("/", include_in_schema=False)
+def tela_gestao():
+    return FileResponse(ESTATICOS / "index.html")
+
+
+@app.get("/tv", include_in_schema=False)
+def tela_tv(request: Request, chave: str | None = None):
+    if not chave_tv_valida(chave) and not request.session.get("pessoa_id"):
+        return RedirectResponse("/")
+    return FileResponse(ESTATICOS / "tv.html")
+
+
+@app.get("/saude", include_in_schema=False)
+def saude():
+    return {"ok": True}
+
+
+# ---------- login ----------
+
+@app.post("/api/login")
+def entrar(dados: Login, request: Request, sessao: Session = Depends(obter_sessao)):
+    pessoa = sessao.scalar(select(Pessoa).where(Pessoa.login == dados.login.strip().lower()))
+    if pessoa is None or not pessoa.ativo or not conferir_senha(dados.senha, pessoa.senha_hash):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Login ou senha incorretos.")
+    request.session["pessoa_id"] = pessoa.id
+    return PessoaSaida.model_validate(pessoa)
+
+
+@app.post("/api/logout")
+def sair(request: Request):
+    request.session.clear()
+    return {"ok": True}
+
+
+@app.get("/api/eu", response_model=PessoaSaida)
+def eu(pessoa: Pessoa = Depends(usuario_logado)):
+    return pessoa
+
+
+@app.get("/api/tv/link")
+def link_tv(request: Request, _: Pessoa = Depends(somente_admin)):
+    chave = os.environ.get("TV_CHAVE", "")
+    if not chave:
+        return {"link": None, "aviso": "Defina TV_CHAVE no servidor para a TV abrir sem login."}
+    return {"link": str(request.base_url) + "tv?chave=" + chave}
+
+
+# ---------- painel ----------
+
+@app.get("/api/painel", response_model=Painel)
+def ver_painel(request: Request, chave: str | None = None,
+               sessao: Session = Depends(obter_sessao)):
+    """Usado pela TV (com a chave) e pela tela de gestão (com login)."""
+    if not chave_tv_valida(chave):
+        usuario_logado(request, sessao)
+    return montar_painel(sessao)
+
+
+# ---------- demandas ----------
+
+def _pessoa_valida(sessao: Session, pessoa_id: int) -> Pessoa:
+    pessoa = sessao.get(Pessoa, pessoa_id)
+    if pessoa is None or not pessoa.ativo:
+        raise HTTPException(422, "Responsável não encontrado.")
+    return pessoa
+
+
+def _aplicar_status(d: Demanda, novo: Status) -> None:
+    if novo == Status.FEITO and d.status != Status.FEITO:
+        d.concluido_em = agora()
+    elif novo != Status.FEITO:
+        d.concluido_em = None
+    d.status = novo
+
+
+@app.post("/api/demandas", response_model=DemandaSaida, status_code=201)
+def criar_demanda(dados: DemandaEntrada, pessoa: Pessoa = Depends(usuario_logado),
+                  sessao: Session = Depends(obter_sessao)):
+    _pessoa_valida(sessao, dados.responsavel_id)
+    d = Demanda(**dados.model_dump(exclude={"status"}), status=Status.A_FAZER,
+                criado_por=pessoa.nome, atualizado_por=pessoa.nome)
+    _aplicar_status(d, dados.status)
+    sessao.add(d)
+    sessao.commit()
+    return para_saida(d, hoje_local())
+
+
+@app.get("/api/demandas", response_model=list[DemandaSaida])
+def listar_demandas(responsavel_id: int | None = None, status_: Status | None = None,
+                    limite: int = 200, _: Pessoa = Depends(usuario_logado),
+                    sessao: Session = Depends(obter_sessao)):
+    """Histórico completo, inclusive feitas de outros dias."""
+    consulta = select(Demanda).order_by(Demanda.atualizado_em.desc()).limit(min(limite, 1000))
+    if responsavel_id:
+        consulta = consulta.where(Demanda.responsavel_id == responsavel_id)
+    if status_:
+        consulta = consulta.where(Demanda.status == status_)
+    hoje = hoje_local()
+    return [para_saida(d, hoje) for d in sessao.scalars(consulta)]
+
+
+def _buscar(sessao: Session, demanda_id: int) -> Demanda:
+    d = sessao.get(Demanda, demanda_id)
+    if d is None:
+        raise HTTPException(404, "Demanda não encontrada.")
+    return d
+
+
+@app.patch("/api/demandas/{demanda_id}", response_model=DemandaSaida)
+def alterar_demanda(demanda_id: int, dados: DemandaAlteracao,
+                    pessoa: Pessoa = Depends(usuario_logado),
+                    sessao: Session = Depends(obter_sessao)):
+    d = _buscar(sessao, demanda_id)
+    mudancas = dados.model_dump(exclude_unset=True)
+    if "responsavel_id" in mudancas:
+        _pessoa_valida(sessao, mudancas["responsavel_id"])
+    if "status" in mudancas:
+        _aplicar_status(d, mudancas.pop("status"))
+    for campo, valor in mudancas.items():
+        setattr(d, campo, valor)
+    d.atualizado_por = pessoa.nome
+    d.atualizado_em = agora()
+    sessao.commit()
+    return para_saida(d, hoje_local())
+
+
+@app.delete("/api/demandas/{demanda_id}", status_code=204)
+def apagar_demanda(demanda_id: int, _: Pessoa = Depends(somente_admin),
+                   sessao: Session = Depends(obter_sessao)):
+    sessao.delete(_buscar(sessao, demanda_id))
+    sessao.commit()
+
+
+# ---------- equipe ----------
+
+@app.get("/api/pessoas", response_model=list[PessoaSaida])
+def listar_pessoas(_: Pessoa = Depends(usuario_logado), sessao: Session = Depends(obter_sessao)):
+    return sessao.scalars(select(Pessoa).order_by(Pessoa.ordem, Pessoa.nome)).all()
+
+
+@app.post("/api/pessoas", response_model=PessoaSaida, status_code=201)
+def criar_pessoa(dados: PessoaEntrada, _: Pessoa = Depends(somente_admin),
+                 sessao: Session = Depends(obter_sessao)):
+    if not dados.senha:
+        raise HTTPException(422, "Informe uma senha inicial (mínimo 6 caracteres).")
+    if sessao.scalar(select(Pessoa).where(Pessoa.login == dados.login)):
+        raise HTTPException(409, "Já existe alguém com esse login.")
+    p = Pessoa(**dados.model_dump(exclude={"senha"}), senha_hash=gerar_hash(dados.senha))
+    sessao.add(p)
+    sessao.commit()
+    return p
+
+
+@app.patch("/api/pessoas/{pessoa_id}", response_model=PessoaSaida)
+def alterar_pessoa(pessoa_id: int, dados: PessoaAlteracao, admin: Pessoa = Depends(somente_admin),
+                   sessao: Session = Depends(obter_sessao)):
+    p = sessao.get(Pessoa, pessoa_id)
+    if p is None:
+        raise HTTPException(404, "Pessoa não encontrada.")
+    mudancas = dados.model_dump(exclude_unset=True)
+    if p.id == admin.id and (mudancas.get("admin") is False or mudancas.get("ativo") is False):
+        raise HTTPException(422, "Você não pode tirar o seu próprio acesso de administrador.")
+    if senha := mudancas.pop("senha", None):
+        p.senha_hash = gerar_hash(senha)
+    for campo, valor in mudancas.items():
+        setattr(p, campo, valor)
+    sessao.commit()
+    return p
+
+
+@app.post("/api/minha-senha")
+def trocar_minha_senha(dados: TrocaSenha, pessoa: Pessoa = Depends(usuario_logado),
+                       sessao: Session = Depends(obter_sessao)):
+    if not conferir_senha(dados.senha_atual, pessoa.senha_hash):
+        raise HTTPException(422, "Senha atual incorreta.")
+    pessoa.senha_hash = gerar_hash(dados.senha_nova)
+    sessao.commit()
+    return {"ok": True}

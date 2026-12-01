@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel de Demandas · TV</title>
+<link rel="icon" href="/static/icone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/estilo.css">
+<style>
+  /* A TV usa sempre o tema escuro: cansa menos a vista e destaca as cores. */
+  :root {
+    --fundo: #062A35; --cartao: #0F3F4F; --texto: #F2F6F8; --suave: #A9C2CB;
+    --borda: #1F5F70; --coluna: #0A3442;
+  }
+  html, body { height: 100%; overflow: hidden; }
+  body { display: flex; flex-direction: column; font-size: clamp(13px, 1.05vw, 26px); }
+  header { display: flex; align-items: center; gap: 1.2em; padding: .7em 1.2em; background: var(--hr-petroleo-escuro); border-bottom: 3px solid var(--hr-laranja); }
+  header img { height: 2.8em; background: #fff; border-radius: .4em; padding: .2em .5em; }
+  header h1 { margin: 0; font-size: 1.6em; font-weight: 700; flex: 1; }
+  .resumo { display: flex; gap: 1.4em; font-size: 1.05em; }
+  .resumo b { font-size: 1.4em; display: block; line-height: 1; }
+  .resumo .atraso b { color: var(--urgente); }
+  .resumo .ok b { color: #5bd17a; }
+  .relogio { text-align: right; min-width: 8em; }
+  .relogio .hora { font-size: 2em; font-weight: 700; line-height: 1; }
+  .relogio .data { color: var(--suave); }
+  #quadro { flex: 1; display: grid; gap: .8em; padding: .8em; min-height: 0; }
+  .coluna { background: var(--coluna); border-radius: .7em; display: flex; flex-direction: column; min-height: 0; border-top: .35em solid var(--cor); }
+  .coluna-topo { display: flex; align-items: center; gap: .6em; padding: .7em .8em .5em; }
+  .avatar { width: 2.4em; height: 2.4em; border-radius: 50%; background: var(--cor); color: #fff; display: grid; place-items: center; font-weight: 700; flex: none; border: 2px solid rgba(255,255,255,.35); }
+  .coluna-topo .nome { font-weight: 700; font-size: 1.2em; line-height: 1.1; }
+  .coluna-topo .setor { color: var(--suave); font-size: .85em; }
+  .contagem { margin-left: auto; text-align: right; font-size: .85em; color: var(--suave); white-space: nowrap; }
+  .contagem b { color: var(--texto); font-size: 1.5em; display: block; line-height: 1; }
+  .lista { flex: 1; overflow: hidden; padding: 0 .6em .6em; display: flex; flex-direction: column; gap: .5em; }
+  .cartao-demanda { background: var(--cartao); border-radius: .5em; padding: .55em .7em; }
+  .cartao-demanda .titulo { font-weight: 600; font-size: 1.05em; line-height: 1.25; }
+  .cartao-demanda .cliente { color: var(--suave); font-size: .85em; }
+  .cartao-demanda .tags { margin-top: .3em; display: flex; gap: .3em; flex-wrap: wrap; }
+  .tag { font-size: .78em; }
+  .cartao-demanda.feito .titulo::before { content: "✓ "; color: #5bd17a; }
+  .cartao-demanda.atrasada { box-shadow: 0 0 0 2px var(--urgente) inset; }
+  .vazio { color: var(--suave); text-align: center; padding: 1.5em .5em; }
+  footer { padding: .3em 1.2em; color: var(--suave); font-size: .8em; display: flex; justify-content: space-between; }
+  #conexao.falha { color: var(--urgente); font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <img src="/static/logo.png" alt="HR Soluções Contábeis">
+  <h1>Demandas da equipe</h1>
+  <div class="resumo">
+    <div><b id="total-abertas">–</b>em aberto</div>
+    <div class="atraso"><b id="total-atrasadas">–</b>atrasadas</div>
+    <div class="ok"><b id="total-feitas">–</b>feitas hoje</div>
+  </div>
+  <div class="relogio"><div class="hora" id="hora"></div><div class="data" id="data"></div></div>
+</header>
+<main id="quadro"></main>
+<footer><span id="conexao">Conectando…</span><span>Atualiza sozinho a cada 20 segundos</span></footer>
+
+<script src="/static/comum.js"></script>
+<script>
+const CHAVE = new URLSearchParams(location.search).get("chave") || "";
+const quadro = document.getElementById("quadro");
+
+function relogio() {
+  const agora = new Date();
+  document.getElementById("hora").textContent = agora.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  const data = agora.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
+  document.getElementById("data").textContent = data[0].toUpperCase() + data.slice(1);
+}
+
+function desenhar(painel) {
+  const colunas = painel.colunas;
+  // guarda onde cada coluna estava rolando, para a atualização não voltar ao topo
+  const rolagem = {};
+  quadro.querySelectorAll(".lista").forEach(l => rolagem[l.dataset.pessoa] = l.scrollTop);
+  quadro.style.gridTemplateColumns = `repeat(${Math.max(colunas.length, 1)}, minmax(0, 1fr))`;
+  quadro.innerHTML = colunas.map(c => {
+    const p = c.pessoa;
+    const cartoes = c.demandas.map(d => `
+      <div class="cartao-demanda p-${d.prioridade} ${d.status === "feito" ? "feito" : ""} ${d.atrasada ? "atrasada" : ""}">
+        <div class="titulo">${esc(d.titulo)}</div>
+        ${d.cliente ? `<div class="cliente">${esc(d.cliente)}</div>` : ""}
+        <div class="tags">${etiquetas(d, painel.hoje)}</div>
+      </div>`).join("");
+    return `
+      <section class="coluna" style="--cor:${p.cor}">
+        <div class="coluna-topo">
+          <div class="avatar">${esc(iniciais(p.nome))}</div>
+          <div><div class="nome">${esc(p.nome)}</div><div class="setor">${esc(p.setor)}</div></div>
+          <div class="contagem"><b>${c.abertas}</b>em aberto</div>
+        </div>
+        <div class="lista" data-pessoa="${p.id}">${cartoes || '<div class="vazio">Nenhuma demanda 🎉</div>'}</div>
+      </section>`;
+  }).join("") || '<div class="vazio">Cadastre a equipe na tela de gestão.</div>';
+  quadro.querySelectorAll(".lista").forEach(l => l.scrollTop = rolagem[l.dataset.pessoa] || 0);
+
+  const soma = campo => colunas.reduce((t, c) => t + c[campo], 0);
+  document.getElementById("total-abertas").textContent = soma("abertas");
+  document.getElementById("total-atrasadas").textContent = soma("atrasadas");
+  document.getElementById("total-feitas").textContent = soma("feitas_hoje");
+}
+
+async function atualizar() {
+  const conexao = document.getElementById("conexao");
+  try {
+    const r = await fetch("/api/painel?chave=" + encodeURIComponent(CHAVE));
+    if (!r.ok) throw new Error(r.status === 401 ? "Link da TV inválido: peça o link certo ao administrador." : "Erro " + r.status);
+    desenhar(await r.json());
+    conexao.className = "";
+    conexao.textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  } catch (e) {
+    conexao.className = "falha";
+    conexao.textContent = "Sem conexão com o servidor. Tentando de novo… " + (e.message || "");
+  }
+}
+
+// Coluna com mais cartões do que cabe na tela rola devagar sozinha, e volta ao topo.
+function rolarColunas() {
+  for (const lista of document.querySelectorAll(".lista")) {
+    if (lista.scrollHeight <= lista.clientHeight + 2) continue;
+    const fim = lista.scrollTop + lista.clientHeight >= lista.scrollHeight - 1;
+    if (fim) {
+      lista.dataset.pausa = (Number(lista.dataset.pausa) || 0) + 1;
+      if (lista.dataset.pausa > 60) { lista.scrollTop = 0; lista.dataset.pausa = 0; }
+    } else {
+      lista.scrollTop += 1;
+    }
+  }
+}
+
+relogio(); setInterval(relogio, 1000);
+atualizar(); setInterval(atualizar, 20000);
+setInterval(rolarColunas, 50);
+</script>
+</body>
+</html>

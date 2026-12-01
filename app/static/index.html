@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel de Demandas · HR Soluções Contábeis</title>
+<link rel="icon" href="/static/icone.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/estilo.css">
+<style>
+  header { padding: 10px 16px; background: var(--cabecalho); color: var(--cabecalho-texto); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .marca { display: flex; align-items: center; gap: 12px; flex: 1 1 260px; min-width: 0; }
+  .marca img { height: 40px; background: #fff; border-radius: 8px; padding: 4px 8px; }
+  .marca h1 { font-size: 17px; font-weight: 600; margin: 0; }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  nav button, nav a { font-size: 14px; background: none; border: 1px solid currentColor; color: var(--cabecalho-texto); padding: 5px 12px; border-radius: 8px; opacity: .85; text-decoration: none; }
+  nav button.ativo { background: var(--botao); color: var(--botao-texto); border-color: var(--botao); opacity: 1; font-weight: 600; }
+  .quem { font-size: 13px; opacity: .9; }
+  main { padding: 16px; }
+
+  /* Login */
+  #tela-login { max-width: 360px; margin: 10vh auto; background: var(--cartao); border: 1px solid var(--borda); border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+  #tela-login img { height: 56px; align-self: center; }
+  #tela-login h2 { margin: 0; text-align: center; font-size: 18px; }
+
+  /* Quadro de gestão */
+  .barra { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .barra .busca { max-width: 260px; }
+  #quadro { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(260px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 8px; align-items: start; }
+  .coluna { background: var(--coluna); border-radius: 12px; border-top: 4px solid var(--cor); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .coluna-topo { display: flex; align-items: center; gap: 8px; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--cor); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
+  .coluna-topo .nome { font-weight: 600; line-height: 1.1; }
+  .coluna-topo .setor { font-size: 12px; color: var(--suave); }
+  .coluna-topo .mais { margin-left: auto; background: var(--botao); color: var(--botao-texto); border: 0; border-radius: 8px; width: 32px; height: 32px; font-size: 20px; line-height: 1; font-weight: 700; }
+  .cartao-demanda { background: var(--cartao); border-radius: 8px; padding: 8px 10px; display: flex; gap: 8px; align-items: flex-start; border-top: 1px solid var(--borda); border-right: 1px solid var(--borda); border-bottom: 1px solid var(--borda); }
+  .cartao-demanda input[type=checkbox] { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--ok); cursor: pointer; }
+  .cartao-demanda .corpo { flex: 1; min-width: 0; cursor: pointer; }
+  .cartao-demanda .titulo { font-weight: 600; font-size: 14px; }
+  .cartao-demanda .cliente { font-size: 12px; color: var(--suave); }
+  .cartao-demanda .tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+  .cartao-demanda .comecar { margin-left: auto; background: none; border: 1px solid var(--borda); color: var(--suave); border-radius: 6px; font-size: 11px; padding: 0 6px; }
+  .vazio { color: var(--suave); font-size: 13px; text-align: center; padding: 12px; }
+
+  /* Equipe e histórico */
+  .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px; padding: 16px; max-width: 980px; margin: 0 auto 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--borda); vertical-align: middle; }
+  th { font-size: 12px; color: var(--suave); font-weight: 600; }
+  .bolinha { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; margin-right: 6px; }
+  .tabela-rolagem { overflow-x: auto; }
+
+  /* Janela de edição */
+  dialog { border: 1px solid var(--borda); border-radius: 14px; background: var(--cartao); color: var(--texto); padding: 20px; width: min(520px, calc(100vw - 32px)); }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog h2 { margin: 0 0 12px; font-size: 18px; }
+  .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  .grade .inteira { grid-column: 1 / -1; }
+  .acoes { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  .acoes .esquerda { margin-right: auto; }
+  .rodape-demanda { font-size: 12px; color: var(--suave); margin-top: 10px; }
+  #aviso { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--hr-petroleo); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+</style>
+</head>
+<body>
+
+<!-- ===== Login ===== -->
+<form id="tela-login" hidden>
+  <img src="/static/logo.png" alt="HR Soluções Contábeis">
+  <h2>Painel de Demandas</h2>
+  <label>Login <input name="login" autocomplete="username" autocapitalize="none" required></label>
+  <label>Senha <input name="senha" type="password" autocomplete="current-password" required></label>
+  <button class="btn">Entrar</button>
+  <div class="erro" id="erro-login"></div>
+</form>
+
+<!-- ===== Sistema ===== -->
+<div id="sistema" hidden>
+<header>
+  <div class="marca">
+    <img src="/static/logo.png" alt="HR Soluções Contábeis">
+    <h1>Painel de Demandas</h1>
+  </div>
+  <nav>
+    <button data-aba="quadro" class="ativo">Quadro</button>
+    <button data-aba="historico">Histórico</button>
+    <button data-aba="equipe" class="so-admin">Equipe</button>
+    <a href="/tv" target="_blank" id="abrir-tv">Modo TV ↗</a>
+    <span class="quem" id="quem"></span>
+    <button id="btn-senha">Senha</button>
+    <button id="btn-sair">Sair</button>
+  </nav>
+</header>
+
+<main>
+  <section id="aba-quadro">
+    <div class="barra">
+      <input class="busca" id="busca" placeholder="Buscar demanda ou cliente…">
+      <label class="check"><input type="checkbox" id="so-minhas"> Só as minhas</label>
+      <span class="suave" id="atualizado"></span>
+    </div>
+    <div id="quadro"></div>
+  </section>
+
+  <section id="aba-historico" hidden>
+    <div class="cartao">
+      <div class="barra">
+        <select id="hist-pessoa" style="max-width:220px"></select>
+        <select id="hist-status" style="max-width:160px">
+          <option value="">Todos os status</option>
+          <option value="feito">Feitas</option>
+          <option value="fazendo">Fazendo</option>
+          <option value="a_fazer">A fazer</option>
+        </select>
+      </div>
+      <div class="tabela-rolagem"><table>
+        <thead><tr><th>Demanda</th><th>Responsável</th><th>Status</th><th>Prazo</th><th>Última alteração</th></tr></thead>
+        <tbody id="hist-linhas"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <section id="aba-equipe" hidden>
+    <div class="cartao">
+      <div class="barra"><b style="flex:1">Equipe do escritório</b><button class="btn" id="nova-pessoa">+ Adicionar pessoa</button></div>
+      <div class="tabela-rolagem"><table>
+        <thead><tr><th>Nome</th><th>Setor</th><th>Login</th><th>Acesso</th><th>Na TV</th><th></th></tr></thead>
+        <tbody id="equipe-linhas"></tbody>
+      </table></div>
+    </div>
+    <div class="cartao">
+      <b>Link da TV</b>
+      <p class="suave">Abra este link no navegador da TV e deixe em tela cheia (F11). Ele mostra o painel sem pedir login e se atualiza sozinho.</p>
+      <div id="link-tv" class="suave"></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<!-- ===== Janela: demanda ===== -->
+<dialog id="janela-demanda">
+  <form method="dialog" id="form-demanda">
+    <h2 id="titulo-janela">Nova demanda</h2>
+    <div class="grade">
+      <label class="inteira">O que precisa ser feito <input name="titulo" maxlength="120" required></label>
+      <label>Cliente <input name="cliente" maxlength="80"></label>
+      <label>Responsável <select name="responsavel_id" required></select></label>
+      <label>Prioridade
+        <select name="prioridade">
+          <option value="baixa">Baixa</option><option value="normal" selected>Normal</option>
+          <option value="alta">Alta</option><option value="urgente">Urgente</option>
+        </select>
+      </label>
+      <label>Prazo <input name="prazo" type="date"></label>
+      <label>Status
+        <select name="status">
+          <option value="a_fazer">A fazer</option><option value="fazendo">Fazendo</option><option value="feito">Feito</option>
+        </select>
+      </label>
+      <label class="inteira">Detalhes <textarea name="descricao" rows="3" maxlength="2000"></textarea></label>
+    </div>
+    <div class="rodape-demanda" id="rodape-demanda"></div>
+    <div class="erro" id="erro-demanda"></div>
+    <div class="acoes">
+      <button type="button" class="btn perigo esquerda so-admin" id="apagar-demanda">Excluir</button>
+      <button type="button" class="btn secundario" data-fechar>Cancelar</button>
+      <button class="btn" value="salvar">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ===== Janela: pessoa ===== -->
+<dialog id="janela-pessoa">
+  <form method="dialog" id="form-pessoa">
+    <h2 id="titulo-pessoa">Nova pessoa</h2>
+    <div class="grade">
+      <label>Nome <input name="nome" maxlength="60" required></label>
+      <label>Setor <input name="setor" maxlength="60" placeholder="Ex.: Fiscal"></label>
+      <label>Login <input name="login" maxlength="40" pattern="[a-z0-9._\-]+" title="Letras minúsculas, números, ponto ou traço" required></label>
+      <label>Senha <input name="senha" type="password" minlength="6" autocomplete="new-password"></label>
+      <label>Cor da coluna <input name="cor" type="color" value="#1F5F70"></label>
+      <label>Ordem na TV <input name="ordem" type="number" value="0"></label>
+      <label class="check"><input type="checkbox" name="no_painel" checked> Aparece na TV</label>
+      <label class="check"><input type="checkbox" name="admin"> Administrador</label>
+      <label class="check"><input type="checkbox" name="ativo" checked> Ativo</label>
+    </div>
+    <p class="suave" id="dica-senha">Ao editar, deixe a senha em branco para manter a atual.</p>
+    <div class="erro" id="erro-pessoa"></div>
+    <div class="acoes">
+      <button type="button" class="btn secundario" data-fechar>Cancelar</button>
+      <button class="btn">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ===== Janela: trocar senha ===== -->
+<dialog id="janela-senha">
+  <form method="dialog" id="form-senha">
+    <h2>Trocar minha senha</h2>
+    <div class="grade">
+      <label class="inteira">Senha atual <input name="senha_atual" type="password" required autocomplete="current-password"></label>
+      <label class="inteira">Nova senha <input name="senha_nova" type="password" minlength="6" required autocomplete="new-password"></label>
+    </div>
+    <div class="erro" id="erro-senha"></div>
+    <div class="acoes">
+      <button type="button" class="btn secundario" data-fechar>Cancelar</button>
+      <button class="btn">Trocar</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="aviso" hidden></div>
+
+<script src="/static/comum.js"></script>
+<script>
+const estado = { eu: null, painel: null, pessoas: [], editando: null, editandoPessoa: null };
+const $ = id => document.getElementById(id);
+
+// ---------- conversa com o servidor ----------
+async function api(caminho, opcoes = {}) {
+  const r = await fetch(caminho, {
+    ...opcoes,
+    headers: { "Content-Type": "application/json" },
+    body: opcoes.body ? JSON.stringify(opcoes.body) : undefined,
+  });
+  if (r.status === 401 && caminho !== "/api/login") { mostrarLogin(); throw new Error("Faça login de novo."); }
+  if (!r.ok) {
+    const dados = await r.json().catch(() => ({}));
+    const msg = Array.isArray(dados.detail) ? "Confira os campos preenchidos." : (dados.detail || "Erro " + r.status);
+    throw new Error(msg);
+  }
+  return r.status === 204 ? null : r.json();
+}
+
+function avisar(texto) {
+  const a = $("aviso");
+  a.textContent = texto; a.hidden = false;
+  clearTimeout(avisar.t); avisar.t = setTimeout(() => a.hidden = true, 2500);
+}
+
+// ---------- login ----------
+function mostrarLogin() { $("sistema").hidden = true; $("tela-login").hidden = false; }
+
+$("tela-login").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  try {
+    await api("/api/login", { method: "POST", body: { login: f.get("login"), senha: f.get("senha") } });
+    e.target.reset(); $("erro-login").textContent = "";
+    iniciar();
+  } catch (erro) { $("erro-login").textContent = erro.message; }
+});
+
+$("btn-sair").onclick = async () => { await api("/api/logout", { method: "POST" }); mostrarLogin(); };
+
+async function iniciar() {
+  try { estado.eu = await api("/api/eu"); } catch { return; }
+  $("tela-login").hidden = true; $("sistema").hidden = false;
+  $("quem").textContent = "Olá, " + estado.eu.nome;
+  document.querySelectorAll(".so-admin").forEach(el => el.hidden = !estado.eu.admin);
+  await carregarPessoas();
+  await carregarQuadro();
+}
+
+// ---------- abas ----------
+document.querySelectorAll("nav [data-aba]").forEach(botao => botao.onclick = () => {
+  document.querySelectorAll("nav [data-aba]").forEach(b => b.classList.toggle("ativo", b === botao));
+  for (const aba of ["quadro", "historico", "equipe"]) $("aba-" + aba).hidden = aba !== botao.dataset.aba;
+  if (botao.dataset.aba === "historico") carregarHistorico();
+  if (botao.dataset.aba === "equipe") carregarEquipe();
+  if (botao.dataset.aba === "quadro") carregarQuadro();
+});
+
+// ---------- quadro ----------
+async function carregarPessoas() {
+  estado.pessoas = await api("/api/pessoas");
+  const ativas = estado.pessoas.filter(p => p.ativo);
+  document.querySelector("#form-demanda [name=responsavel_id]").innerHTML =
+    ativas.map(p => `<option value="${p.id}">${esc(p.nome)}${p.setor ? " · " + esc(p.setor) : ""}</option>`).join("");
+  $("hist-pessoa").innerHTML = '<option value="">Toda a equipe</option>' +
+    estado.pessoas.map(p => `<option value="${p.id}">${esc(p.nome)}</option>`).join("");
+}
+
+async function carregarQuadro() {
+  estado.painel = await api("/api/painel");
+  desenharQuadro();
+  $("atualizado").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
+
+function desenharQuadro() {
+  const termo = $("busca").value.trim().toLowerCase();
+  const soMinhas = $("so-minhas").checked;
+  const hoje = estado.painel.hoje;
+  const colunas = estado.painel.colunas.filter(c => !soMinhas || c.pessoa.id === estado.eu.id);
+  $("quadro").innerHTML = colunas.map(c => {
+    const p = c.pessoa;
+    const demandas = c.demandas.filter(d => !termo || (d.titulo + " " + d.cliente).toLowerCase().includes(termo));
+    const cartoes = demandas.map(d => `
+      <div class="cartao-demanda p-${d.prioridade} ${d.status === "feito" ? "feito" : ""}">
+        <input type="checkbox" title="Marcar como feita" data-check="${d.id}" ${d.status === "feito" ? "checked" : ""}>
+        <div class="corpo" data-abrir="${d.id}">
+          <div class="titulo">${esc(d.titulo)}</div>
+          ${d.cliente ? `<div class="cliente">${esc(d.cliente)}</div>` : ""}
+          <div class="tags">${etiquetas(d, hoje)}${d.status === "a_fazer" ? ` <button class="comecar" data-comecar="${d.id}" title="Marcar como fazendo">▶ Começar</button>` : ""}</div>
+        </div>
+      </div>`).join("");
+    return `
+      <section class="coluna" style="--cor:${p.cor}">
+        <div class="coluna-topo">
+          <div class="avatar">${esc(iniciais(p.nome))}</div>
+          <div><div class="nome">${esc(p.nome)}</div><div class="setor">${esc(p.setor)} · ${c.abertas} em aberto</div></div>
+          <button class="mais" data-nova="${p.id}" title="Nova demanda para ${esc(p.nome)}">+</button>
+        </div>
+        ${cartoes || '<div class="vazio">Nenhuma demanda</div>'}
+      </section>`;
+  }).join("") || '<div class="vazio">Ninguém aparece no painel ainda. Cadastre a equipe na aba Equipe.</div>';
+}
+
+$("busca").oninput = desenharQuadro;
+$("so-minhas").onchange = desenharQuadro;
+
+$("quadro").addEventListener("click", async e => {
+  const alvo = e.target.closest("[data-check],[data-abrir],[data-comecar],[data-nova]");
+  if (!alvo) return;
+  try {
+    if (alvo.dataset.check) {
+      const feito = alvo.checked;
+      await api("/api/demandas/" + alvo.dataset.check, { method: "PATCH", body: { status: feito ? "feito" : "a_fazer" } });
+      avisar(feito ? "Demanda concluída ✓" : "Demanda reaberta");
+      await carregarQuadro();
+    } else if (alvo.dataset.comecar) {
+      await api("/api/demandas/" + alvo.dataset.comecar, { method: "PATCH", body: { status: "fazendo" } });
+      await carregarQuadro();
+    } else if (alvo.dataset.nova) {
+      abrirDemanda(null, Number(alvo.dataset.nova));
+    } else {
+      const d = estado.painel.colunas.flatMap(c => c.demandas).find(x => x.id === Number(alvo.dataset.abrir));
+      abrirDemanda(d);
+    }
+  } catch (erro) { avisar(erro.message); }
+});
+
+// ---------- janela de demanda ----------
+function abrirDemanda(d, responsavelId) {
+  const f = $("form-demanda");
+  f.reset();
+  estado.editando = d;
+  $("titulo-janela").textContent = d ? "Editar demanda" : "Nova demanda";
+  $("apagar-demanda").hidden = !d || !estado.eu.admin;
+  $("erro-demanda").textContent = "";
+  if (d) {
+    for (const campo of ["titulo", "cliente", "responsavel_id", "prioridade", "status", "descricao"]) f[campo].value = d[campo] ?? "";
+    f.prazo.value = d.prazo || "";
+    const quando = new Date(d.atualizado_em + "Z").toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+    $("rodape-demanda").textContent = `Criada por ${d.criado_por} · última alteração de ${d.atualizado_por} em ${quando}`;
+  } else {
+    f.responsavel_id.value = responsavelId;
+    $("rodape-demanda").textContent = "";
+  }
+  $("janela-demanda").showModal();
+  f.titulo.focus();
+}
+
+$("form-demanda").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target;
+  const dados = {
+    titulo: f.titulo.value.trim(), cliente: f.cliente.value.trim(), descricao: f.descricao.value.trim(),
+    responsavel_id: Number(f.responsavel_id.value), prioridade: f.prioridade.value,
+    status: f.status.value, prazo: f.prazo.value || null,
+  };
+  try {
+    if (estado.editando) await api("/api/demandas/" + estado.editando.id, { method: "PATCH", body: dados });
+    else await api("/api/demandas", { method: "POST", body: dados });
+    $("janela-demanda").close();
+    avisar(estado.editando ? "Demanda atualizada" : "Demanda criada");
+    await carregarQuadro();
+  } catch (erro) { $("erro-demanda").textContent = erro.message; }
+});
+
+$("apagar-demanda").onclick = async () => {
+  if (!estado.editando || !confirm("Excluir esta demanda? Isso não pode ser desfeito.")) return;
+  try {
+    await api("/api/demandas/" + estado.editando.id, { method: "DELETE" });
+    $("janela-demanda").close(); avisar("Demanda excluída"); await carregarQuadro();
+  } catch (erro) { $("erro-demanda").textContent = erro.message; }
+};
+
+document.querySelectorAll("[data-fechar]").forEach(b => b.onclick = () => b.closest("dialog").close());
+
+// ---------- histórico ----------
+async function carregarHistorico() {
+  const params = new URLSearchParams();
+  if ($("hist-pessoa").value) params.set("responsavel_id", $("hist-pessoa").value);
+  if ($("hist-status").value) params.set("status_", $("hist-status").value);
+  const lista = await api("/api/demandas?" + params);
+  const nomes = Object.fromEntries(estado.pessoas.map(p => [p.id, p.nome]));
+  $("hist-linhas").innerHTML = lista.map(d => `
+    <tr>
+      <td><b>${esc(d.titulo)}</b>${d.cliente ? `<div class="suave">${esc(d.cliente)}</div>` : ""}</td>
+      <td>${esc(nomes[d.responsavel_id] || "")}</td>
+      <td>${NOME_STATUS[d.status]}${d.atrasada ? ' <span class="tag atrasada">Atrasada</span>' : ""}</td>
+      <td>${d.prazo ? d.prazo.split("-").reverse().join("/") : "–"}</td>
+      <td class="suave">${esc(d.atualizado_por)} · ${new Date(d.atualizado_em + "Z").toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</td>
+    </tr>`).join("") || '<tr><td colspan="5" class="vazio">Nada encontrado.</td></tr>';
+}
+$("hist-pessoa").onchange = carregarHistorico;
+$("hist-status").onchange = carregarHistorico;
+
+// ---------- equipe (só administrador) ----------
+async function carregarEquipe() {
+  await carregarPessoas();
+  $("equipe-linhas").innerHTML = estado.pessoas.map(p => `
+    <tr style="${p.ativo ? "" : "opacity:.5"}">
+      <td><span class="bolinha" style="background:${p.cor}"></span>${esc(p.nome)}</td>
+      <td>${esc(p.setor)}</td><td>${esc(p.login)}</td>
+      <td>${p.admin ? "Administrador" : "Colaborador"}${p.ativo ? "" : " (inativo)"}</td>
+      <td>${p.no_painel ? "Sim" : "Não"}</td>
+      <td><button class="btn secundario" data-pessoa="${p.id}">Editar</button></td>
+    </tr>`).join("");
+  const r = await api("/api/tv/link");
+  $("link-tv").innerHTML = r.link ? `<a href="${esc(r.link)}" target="_blank">${esc(r.link)}</a>` : esc(r.aviso);
+}
+
+function abrirPessoa(p) {
+  const f = $("form-pessoa");
+  f.reset();
+  estado.editandoPessoa = p;
+  $("titulo-pessoa").textContent = p ? "Editar " + p.nome : "Nova pessoa";
+  $("erro-pessoa").textContent = "";
+  f.login.disabled = !!p;
+  f.senha.required = !p;
+  $("dica-senha").hidden = !p;
+  if (p) {
+    for (const campo of ["nome", "setor", "login", "cor", "ordem"]) f[campo].value = p[campo];
+    for (const campo of ["no_painel", "admin", "ativo"]) f[campo].checked = p[campo];
+  } else {
+    f.ordem.value = estado.pessoas.length;
+  }
+  $("janela-pessoa").showModal();
+}
+
+$("nova-pessoa").onclick = () => abrirPessoa(null);
+$("equipe-linhas").addEventListener("click", e => {
+  const id = e.target.dataset.pessoa;
+  if (id) abrirPessoa(estado.pessoas.find(p => p.id === Number(id)));
+});
+
+$("form-pessoa").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target;
+  const dados = {
+    nome: f.nome.value.trim(), setor: f.setor.value.trim(), cor: f.cor.value, ordem: Number(f.ordem.value) || 0,
+    no_painel: f.no_painel.checked, admin: f.admin.checked, ativo: f.ativo.checked,
+  };
+  if (f.senha.value) dados.senha = f.senha.value;
+  try {
+    if (estado.editandoPessoa) await api("/api/pessoas/" + estado.editandoPessoa.id, { method: "PATCH", body: dados });
+    else await api("/api/pessoas", { method: "POST", body: { ...dados, login: f.login.value.trim().toLowerCase() } });
+    $("janela-pessoa").close(); avisar("Equipe atualizada"); await carregarEquipe();
+  } catch (erro) { $("erro-pessoa").textContent = erro.message; }
+});
+
+// ---------- trocar senha ----------
+$("btn-senha").onclick = () => { $("form-senha").reset(); $("erro-senha").textContent = ""; $("janela-senha").showModal(); };
+$("form-senha").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    await api("/api/minha-senha", { method: "POST", body: { senha_atual: f.senha_atual.value, senha_nova: f.senha_nova.value } });
+    $("janela-senha").close(); avisar("Senha trocada");
+  } catch (erro) { $("erro-senha").textContent = erro.message; }
+});
+
+// Atualiza o quadro a cada 30 s, quando nenhuma janela está aberta
+setInterval(() => {
+  if (!$("sistema").hidden && !$("aba-quadro").hidden && !document.querySelector("dialog[open]")) carregarQuadro().catch(() => {});
+}, 30000);
+
+api("/api/eu").then(iniciar, mostrarLogin);
+</script>
+</body>
+</html>
