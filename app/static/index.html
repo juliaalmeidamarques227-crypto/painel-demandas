@@ -28,11 +28,12 @@
   .barra { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
   .barra .busca { max-width: 260px; }
   #quadro { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(260px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 8px; align-items: start; }
-  .coluna { background: var(--coluna); border-radius: 12px; border-top: 4px solid var(--cor); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
-  .coluna-topo { display: flex; align-items: center; gap: 8px; }
-  .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--cor); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
+  .coluna { background: var(--coluna); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  /* A cor de cada pessoa pinta só a faixa do nome, no topo da coluna */
+  .coluna-topo { display: flex; align-items: center; gap: 8px; margin: -10px -10px 2px; padding: 10px; border-radius: 12px 12px 0 0; background: var(--cor); color: #fff; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.22); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
   .coluna-topo .nome { font-weight: 600; line-height: 1.1; }
-  .coluna-topo .setor { font-size: 12px; color: var(--suave); }
+  .coluna-topo .setor { font-size: 12px; color: rgba(255,255,255,.85); }
   .coluna-topo .mais { margin-left: auto; background: var(--botao); color: var(--botao-texto); border: 0; border-radius: 8px; width: 32px; height: 32px; font-size: 20px; line-height: 1; font-weight: 700; }
   .cartao-demanda { background: var(--cartao); border-radius: 8px; padding: 8px 10px; display: flex; gap: 8px; align-items: flex-start; border-top: 1px solid var(--borda); border-right: 1px solid var(--borda); border-bottom: 1px solid var(--borda); }
   .cartao-demanda input[type=checkbox] { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--ok); cursor: pointer; }
@@ -179,7 +180,7 @@
       <label>Setor <input name="setor" maxlength="60" placeholder="Ex.: Fiscal"></label>
       <label>Login <input name="login" maxlength="40" pattern="[a-z0-9._\-]+" title="Letras minúsculas, números, ponto ou traço" required></label>
       <label>Senha <input name="senha" type="password" minlength="6" autocomplete="new-password"></label>
-      <label>Cor da coluna <input name="cor" type="color" value="#1F5F70"></label>
+      <label>Cor da coluna (TV e quadro) <input name="cor" type="color" value="#1F7A8C"></label>
       <label>Ordem na TV <input name="ordem" type="number" value="0"></label>
       <label class="check"><input type="checkbox" name="no_painel" checked> Aparece na TV</label>
       <label class="check"><input type="checkbox" name="admin"> Administrador</label>
@@ -423,6 +424,15 @@ async function carregarEquipe() {
   $("link-tv").innerHTML = r.link ? `<a href="${esc(r.link)}" target="_blank">${esc(r.link)}</a>` : esc(r.aviso);
 }
 
+// Cores bem diferentes entre si, para cada coluna se destacar na TV
+const PALETA = ["#1F7A8C", "#C0392B", "#7D3C98", "#D68910", "#1E8449", "#2E86C1",
+                "#CB4335", "#B7950B", "#AF601A", "#117A65", "#A93226", "#5B2C6F"];
+
+function proximaCor() {
+  const usadas = new Set(estado.pessoas.map(p => p.cor.toUpperCase()));
+  return PALETA.find(c => !usadas.has(c)) || PALETA[estado.pessoas.length % PALETA.length];
+}
+
 function abrirPessoa(p) {
   const f = $("form-pessoa");
   f.reset();
@@ -437,6 +447,7 @@ function abrirPessoa(p) {
     for (const campo of ["no_painel", "admin", "ativo"]) f[campo].checked = p[campo];
   } else {
     f.ordem.value = estado.pessoas.length;
+    f.cor.value = proximaCor();
   }
   $("janela-pessoa").showModal();
 }
