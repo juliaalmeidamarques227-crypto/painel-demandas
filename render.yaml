@@ -1,0 +1,25 @@
+# Configuração do Render (plano gratuito). O Render lê este arquivo ao criar
+# o serviço pelo "Blueprint". Senhas e chaves ficam fora do código (sync: false).
+services:
+  - type: web
+    name: painel-demandas
+    runtime: python
+    plan: free
+    buildCommand: pip install .
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    healthCheckPath: /saude
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: COOKIE_SEGURO
+        value: "1"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: TV_CHAVE
+        generateValue: true
+      - key: ADMIN_LOGIN
+        value: rodrigo
+      - key: ADMIN_SENHA
+        sync: false
+      - key: DATABASE_URL   # PostgreSQL gratuito do Neon (veja o README)
+        sync: false

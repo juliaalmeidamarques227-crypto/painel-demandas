@@ -1,0 +1,56 @@
+/* ===== IDENTIDADE VISUAL DA HR (a mesma do Simulador de DP) ===== */
+:root {
+  --hr-petroleo-escuro: #062A35;
+  --hr-petroleo: #0B3A4A;
+  --hr-petroleo-medio: #1F5F70;
+  --hr-verde-agua: #B3E8E3;
+  --hr-laranja: #F5B041;
+
+  --cabecalho: var(--hr-petroleo);
+  --cabecalho-texto: #ffffff;
+  --botao: var(--hr-laranja);
+  --botao-texto: var(--hr-petroleo-escuro);
+
+  /* Cores das prioridades (borda esquerda do cartão) */
+  --urgente: #D93025;
+  --alta: #F5B041;
+  --normal: #1F7A8C;
+  --baixa: #9AA3B2;
+}
+/* ===== fim da identidade visual ===== */
+
+:root {
+  --fundo: #f3f5f8; --cartao: #ffffff; --texto: #1d2330; --suave: #5b6475;
+  --borda: #dde1e8; --erro: #b42318; --ok: #1e8e3e; --coluna: #e8ecf1;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fundo: #0d1418; --cartao: #152027; --texto: #e7eaf0; --suave: #9aa3b2;
+          --borda: #26343d; --erro: #ff7a6b; --ok: #5bd17a; --coluna: #111b21; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.45 Poppins, system-ui, sans-serif; background: var(--fundo); color: var(--texto); }
+[hidden] { display: none !important; }
+button { font: inherit; cursor: pointer; }
+input, select, textarea { font: inherit; color: var(--texto); background: var(--fundo); border: 1px solid var(--borda); border-radius: 8px; padding: 8px; width: 100%; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--suave); }
+label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--texto); }
+label.check input { width: auto; }
+.btn { background: var(--botao); color: var(--botao-texto); border: 0; border-radius: 8px; padding: 8px 18px; font-weight: 600; }
+.btn.secundario { background: transparent; color: var(--texto); border: 1px solid var(--borda); font-weight: 400; }
+.btn.perigo { background: transparent; color: var(--erro); border: 1px solid var(--erro); font-weight: 400; }
+.erro { color: var(--erro); font-size: 14px; }
+.suave { color: var(--suave); font-size: 13px; }
+
+/* Etiquetas usadas na gestão e na TV */
+.tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 99px; font-weight: 600; white-space: nowrap; }
+.tag.urgente { background: var(--urgente); color: #fff; }
+.tag.alta { background: var(--alta); color: var(--hr-petroleo-escuro); }
+.tag.fazendo { background: var(--hr-verde-agua); color: var(--hr-petroleo-escuro); }
+.tag.atrasada { background: transparent; color: var(--urgente); border: 1px solid var(--urgente); }
+.tag.prazo { background: var(--coluna); color: var(--texto); font-weight: 400; }
+.cartao-demanda { border-left: 5px solid var(--normal); }
+.cartao-demanda.p-urgente { border-left-color: var(--urgente); }
+.cartao-demanda.p-alta { border-left-color: var(--alta); }
+.cartao-demanda.p-baixa { border-left-color: var(--baixa); }
+.cartao-demanda.feito { opacity: .55; }
+.cartao-demanda.feito .titulo { text-decoration: line-through; }
