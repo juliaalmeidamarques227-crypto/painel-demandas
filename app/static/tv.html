@@ -44,6 +44,16 @@
   .cartao-demanda.feito .titulo::before { content: "✓ "; color: #5bd17a; }
   .cartao-demanda.atrasada { box-shadow: 0 0 0 2px var(--urgente) inset; }
   .vazio { color: var(--suave); text-align: center; padding: 1.5em .5em; }
+  /* Coluna "Novos clientes do mês": laranja da HR, para se destacar das colunas da equipe */
+  .coluna.clientes { background: linear-gradient(180deg, rgba(245,176,65,.16), var(--coluna) 45%); box-shadow: 0 0 0 2px var(--hr-laranja) inset; }
+  .coluna.clientes .coluna-topo { background: var(--hr-laranja); color: var(--hr-petroleo-escuro); }
+  .coluna.clientes .coluna-topo .setor, .coluna.clientes .contagem { color: var(--hr-petroleo-escuro); }
+  .coluna.clientes .contagem b { color: var(--hr-petroleo-escuro); }
+  .coluna.clientes .avatar { background: rgba(255,255,255,.45); color: var(--hr-petroleo-escuro); }
+  .boas-vindas { color: var(--hr-laranja); font-weight: 600; text-align: center; padding: 0 .6em .5em; font-size: .95em; }
+  .cartao-cliente { background: var(--cartao); border-radius: .5em; padding: .55em .7em; border-left: 5px solid var(--hr-laranja); }
+  .cartao-cliente .titulo { font-weight: 700; font-size: 1.1em; line-height: 1.25; }
+  .cartao-cliente .detalhe { color: var(--suave); font-size: .85em; }
   footer { padding: .3em 1.2em; color: var(--suave); font-size: .8em; display: flex; justify-content: space-between; }
   #conexao.falha { color: var(--urgente); font-weight: 600; }
 </style>
@@ -74,12 +84,43 @@ function relogio() {
   document.getElementById("data").textContent = data[0].toUpperCase() + data.slice(1);
 }
 
+let novos = { mes: "", clientes: [] };
+
+function nomeDoMes(mes) {
+  const [a, m] = mes.split("-").map(Number);
+  return new Date(a, m - 1, 1).toLocaleDateString("pt-BR", { month: "long" });
+}
+
+// Coluna extra, no fim do quadro, com as empresas que viraram clientes neste mês.
+// Só aparece quando há pelo menos uma cadastrada.
+function colunaNovosClientes() {
+  const lista = novos.clientes;
+  if (!lista.length) return "";
+  const cartoes = lista.map(c => `
+    <div class="cartao-cliente">
+      <div class="titulo">${esc(c.nome)}</div>
+      ${c.detalhe ? `<div class="detalhe">${esc(c.detalhe)}</div>` : ""}
+    </div>`).join("");
+  const mes = nomeDoMes(novos.mes);
+  return `
+    <section class="coluna clientes">
+      <div class="coluna-topo">
+        <div class="avatar">★</div>
+        <div><div class="nome">Novos clientes</div><div class="setor">${esc(mes[0].toUpperCase() + mes.slice(1))}</div></div>
+        <div class="contagem"><b>${lista.length}</b>${lista.length === 1 ? "empresa" : "empresas"}</div>
+      </div>
+      <div class="boas-vindas">Sejam bem-vindos! 🎉</div>
+      <div class="lista" data-pessoa="clientes">${cartoes}</div>
+    </section>`;
+}
+
 function desenhar(painel) {
   const colunas = painel.colunas;
   // guarda onde cada coluna estava rolando, para a atualização não voltar ao topo
   const rolagem = {};
   quadro.querySelectorAll(".lista").forEach(l => rolagem[l.dataset.pessoa] = l.scrollTop);
-  quadro.style.gridTemplateColumns = `repeat(${Math.max(colunas.length, 1)}, minmax(0, 1fr))`;
+  const extra = colunaNovosClientes();
+  quadro.style.gridTemplateColumns = `repeat(${Math.max(colunas.length + (extra ? 1 : 0), 1)}, minmax(0, 1fr))`;
   quadro.innerHTML = colunas.map(c => {
     const p = c.pessoa;
     const cartoes = c.demandas.map(d => `
@@ -97,7 +138,7 @@ function desenhar(painel) {
         </div>
         <div class="lista" data-pessoa="${p.id}">${cartoes || '<div class="vazio">Nenhuma demanda 🎉</div>'}</div>
       </section>`;
-  }).join("") || '<div class="vazio">Cadastre a equipe na tela de gestão.</div>';
+  }).join("") + extra || '<div class="vazio">Cadastre a equipe na tela de gestão.</div>';
   quadro.querySelectorAll(".lista").forEach(l => l.scrollTop = rolagem[l.dataset.pessoa] || 0);
 
   const soma = campo => colunas.reduce((t, c) => t + c[campo], 0);
@@ -109,8 +150,10 @@ function desenhar(painel) {
 async function atualizar() {
   const conexao = document.getElementById("conexao");
   try {
-    const r = await fetch("/api/painel?chave=" + encodeURIComponent(CHAVE));
+    const c = "chave=" + encodeURIComponent(CHAVE);
+    const [r, rc] = await Promise.all([fetch("/api/painel?" + c), fetch("/api/novos-clientes?" + c)]);
     if (!r.ok) throw new Error(r.status === 401 ? "Link da TV inválido: peça o link certo ao administrador." : "Erro " + r.status);
+    if (rc.ok) novos = await rc.json();
     desenhar(await r.json());
     conexao.className = "";
     conexao.textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });

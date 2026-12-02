@@ -17,7 +17,7 @@ import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select
@@ -28,10 +28,11 @@ from . import banco
 from .config import carregar_env
 from .banco import obter_sessao
 from .esquemas import (
-    DemandaAlteracao, DemandaEntrada, DemandaSaida, Login, Painel,
+    MES, DemandaAlteracao, DemandaEntrada, DemandaSaida, Login, NovoClienteAlteracao,
+    NovoClienteEntrada, NovoClienteSaida, NovosClientesDoMes, Painel,
     PessoaAlteracao, PessoaEntrada, PessoaSaida, TrocaSenha,
 )
-from .modelos import Demanda, Pessoa, Status, agora
+from .modelos import Demanda, NovoCliente, Pessoa, Status, agora
 from .painel import hoje_local, montar_painel, para_saida
 from .seguranca import conferir_senha, gerar_hash
 
@@ -280,3 +281,54 @@ def trocar_minha_senha(dados: TrocaSenha, pessoa: Pessoa = Depends(usuario_logad
     pessoa.senha_hash = gerar_hash(dados.senha_nova)
     sessao.commit()
     return {"ok": True}
+
+
+# ---------- novos clientes do mês ----------
+
+@app.get("/api/novos-clientes", response_model=NovosClientesDoMes)
+def listar_novos_clientes(request: Request, mes: str | None = Query(None, pattern=MES),
+                          chave: str | None = None, sessao: Session = Depends(obter_sessao)):
+    """Clientes que entraram no mês (padrão: o mês atual). A TV usa com a chave."""
+    if not chave_tv_valida(chave):
+        usuario_logado(request, sessao)
+    mes = mes or hoje_local().strftime("%Y-%m")
+    clientes = sessao.scalars(
+        select(NovoCliente).where(NovoCliente.mes == mes).order_by(NovoCliente.criado_em, NovoCliente.id)
+    ).all()
+    return NovosClientesDoMes(mes=mes, clientes=clientes)
+
+
+def _buscar_novo_cliente(sessao: Session, cliente_id: int) -> NovoCliente:
+    c = sessao.get(NovoCliente, cliente_id)
+    if c is None:
+        raise HTTPException(404, "Cliente não encontrado.")
+    return c
+
+
+@app.post("/api/novos-clientes", response_model=NovoClienteSaida, status_code=201)
+def criar_novo_cliente(dados: NovoClienteEntrada, pessoa: Pessoa = Depends(usuario_logado),
+                       sessao: Session = Depends(obter_sessao)):
+    c = NovoCliente(nome=dados.nome.strip(), mes=dados.mes, detalhe=dados.detalhe.strip(),
+                    criado_por=pessoa.nome)
+    sessao.add(c)
+    sessao.commit()
+    return c
+
+
+@app.patch("/api/novos-clientes/{cliente_id}", response_model=NovoClienteSaida)
+def alterar_novo_cliente(cliente_id: int, dados: NovoClienteAlteracao,
+                         _: Pessoa = Depends(usuario_logado),
+                         sessao: Session = Depends(obter_sessao)):
+    c = _buscar_novo_cliente(sessao, cliente_id)
+    for campo, valor in dados.model_dump(exclude_unset=True).items():
+        if valor is not None:
+            setattr(c, campo, valor.strip())
+    sessao.commit()
+    return c
+
+
+@app.delete("/api/novos-clientes/{cliente_id}", status_code=204)
+def apagar_novo_cliente(cliente_id: int, _: Pessoa = Depends(usuario_logado),
+                        sessao: Session = Depends(obter_sessao)):
+    sessao.delete(_buscar_novo_cliente(sessao, cliente_id))
+    sessao.commit()

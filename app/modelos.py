@@ -66,3 +66,16 @@ class Demanda(Base):
     concluido_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     responsavel: Mapped[Pessoa] = relationship(back_populates="demandas")
+
+
+class NovoCliente(Base):
+    """Empresa que virou cliente do escritório num mês. Aparece na TV, na tela de boas-vindas."""
+
+    __tablename__ = "novos_clientes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nome: Mapped[str] = mapped_column(String(100))
+    mes: Mapped[str] = mapped_column(String(7), index=True)  # "2026-12"
+    detalhe: Mapped[str] = mapped_column(String(80), default="")  # ex.: "Abertura de empresa"
+    criado_por: Mapped[str] = mapped_column(String(60), default="")
+    criado_em: Mapped[datetime] = mapped_column(DateTime, default=agora)
