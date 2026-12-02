@@ -43,6 +43,14 @@
   .cartao-demanda .tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
   .cartao-demanda .comecar { margin-left: auto; background: none; border: 1px solid var(--borda); color: var(--suave); border-radius: 6px; font-size: 11px; padding: 0 6px; }
   .vazio { color: var(--suave); font-size: 13px; text-align: center; padding: 12px; }
+  /* Coluna "Novos clientes do mês", no fim do quadro */
+  .coluna.clientes .coluna-topo { background: var(--hr-laranja); color: var(--hr-petroleo-escuro); }
+  .coluna.clientes .coluna-topo .setor { color: var(--hr-petroleo-escuro); opacity: .8; }
+  .coluna.clientes .avatar { background: rgba(255,255,255,.45); color: var(--hr-petroleo-escuro); }
+  .coluna.clientes .mais { background: var(--hr-petroleo); color: #fff; }
+  .cartao-cliente { background: var(--cartao); border-radius: 8px; padding: 8px 10px; border: 1px solid var(--borda); border-left: 5px solid var(--hr-laranja); cursor: pointer; }
+  .cartao-cliente .titulo { font-weight: 600; font-size: 14px; }
+  .cartao-cliente .cliente { font-size: 12px; color: var(--suave); }
 
   /* Equipe e histórico */
   .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px; padding: 16px; max-width: 980px; margin: 0 auto 16px; }
@@ -171,6 +179,24 @@
   </form>
 </dialog>
 
+<!-- ===== Janela: novo cliente ===== -->
+<dialog id="janela-cliente">
+  <form method="dialog" id="form-cliente">
+    <h2 id="titulo-cliente">Novo cliente do mês</h2>
+    <div class="grade">
+      <label class="inteira">Nome da empresa <input name="nome" maxlength="100" required></label>
+      <label class="inteira">Detalhe (opcional) <input name="detalhe" maxlength="80" placeholder="Ex.: Abertura de empresa, Troca de contador"></label>
+    </div>
+    <p class="suave">Aparece no quadro e na TV durante este mês. No mês seguinte sai sozinho.</p>
+    <div class="erro" id="erro-cliente"></div>
+    <div class="acoes">
+      <button type="button" class="btn perigo esquerda" id="apagar-cliente">Excluir</button>
+      <button type="button" class="btn secundario" data-fechar>Cancelar</button>
+      <button class="btn">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- ===== Janela: pessoa ===== -->
 <dialog id="janela-pessoa">
   <form method="dialog" id="form-pessoa">
@@ -215,7 +241,8 @@
 
 <script src="/static/comum.js"></script>
 <script>
-const estado = { eu: null, painel: null, pessoas: [], editando: null, editandoPessoa: null };
+const estado = { eu: null, painel: null, pessoas: [], editando: null, editandoPessoa: null,
+                 novos: { mes: "", clientes: [] }, editandoCliente: null };
 const $ = id => document.getElementById(id);
 
 // ---------- conversa com o servidor ----------
@@ -284,7 +311,7 @@ async function carregarPessoas() {
 }
 
 async function carregarQuadro() {
-  estado.painel = await api("/api/painel");
+  [estado.painel, estado.novos] = await Promise.all([api("/api/painel"), api("/api/novos-clientes")]);
   desenharQuadro();
   $("atualizado").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
@@ -315,15 +342,41 @@ function desenharQuadro() {
         </div>
         ${cartoes || '<div class="vazio">Nenhuma demanda</div>'}
       </section>`;
-  }).join("") || '<div class="vazio">Ninguém aparece no painel ainda. Cadastre a equipe na aba Equipe.</div>';
+  }).join("") + colunaNovosClientes(termo);
+}
+
+function nomeDoMes(mes) {
+  const [a, m] = mes.split("-").map(Number);
+  return new Date(a, m - 1, 1).toLocaleDateString("pt-BR", { month: "long" });
+}
+
+function colunaNovosClientes(termo) {
+  const todos = estado.novos.clientes;
+  const lista = todos.filter(c => !termo || (c.nome + " " + c.detalhe).toLowerCase().includes(termo));
+  const cartoes = lista.map(c => `
+    <div class="cartao-cliente" data-cliente="${c.id}" title="Clique para editar">
+      <div class="titulo">${esc(c.nome)}</div>
+      ${c.detalhe ? `<div class="cliente">${esc(c.detalhe)}</div>` : ""}
+    </div>`).join("");
+  return `
+    <section class="coluna clientes">
+      <div class="coluna-topo">
+        <div class="avatar">★</div>
+        <div><div class="nome">Novos clientes</div><div class="setor">${esc(nomeDoMes(estado.novos.mes))} · ${todos.length} ${todos.length === 1 ? "empresa" : "empresas"}</div></div>
+        <button class="mais" data-novo-cliente="1" title="Adicionar novo cliente do mês">+</button>
+      </div>
+      ${cartoes || '<div class="vazio">Nenhum cliente novo ainda. Clique no + para adicionar.</div>'}
+    </section>`;
 }
 
 $("busca").oninput = desenharQuadro;
 $("so-minhas").onchange = desenharQuadro;
 
 $("quadro").addEventListener("click", async e => {
-  const alvo = e.target.closest("[data-check],[data-abrir],[data-comecar],[data-nova]");
+  const alvo = e.target.closest("[data-check],[data-abrir],[data-comecar],[data-nova],[data-cliente],[data-novo-cliente]");
   if (!alvo) return;
+  if (alvo.dataset.novoCliente) return abrirCliente(null);
+  if (alvo.dataset.cliente) return abrirCliente(estado.novos.clientes.find(c => c.id === Number(alvo.dataset.cliente)));
   try {
     if (alvo.dataset.check) {
       const feito = alvo.checked;
@@ -389,6 +442,41 @@ $("apagar-demanda").onclick = async () => {
 };
 
 document.querySelectorAll("[data-fechar]").forEach(b => b.onclick = () => b.closest("dialog").close());
+
+// ---------- janela de novo cliente ----------
+function abrirCliente(c) {
+  const f = $("form-cliente");
+  f.reset();
+  estado.editandoCliente = c;
+  $("titulo-cliente").textContent = c ? "Editar cliente" : "Novo cliente de " + nomeDoMes(estado.novos.mes);
+  $("apagar-cliente").hidden = !c;
+  $("erro-cliente").textContent = "";
+  if (c) { f.nome.value = c.nome; f.detalhe.value = c.detalhe; }
+  $("janela-cliente").showModal();
+  f.nome.focus();
+}
+
+$("form-cliente").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target;
+  const dados = { nome: f.nome.value.trim(), detalhe: f.detalhe.value.trim() };
+  try {
+    if (estado.editandoCliente) await api("/api/novos-clientes/" + estado.editandoCliente.id, { method: "PATCH", body: dados });
+    else await api("/api/novos-clientes", { method: "POST", body: { ...dados, mes: estado.novos.mes } });
+    $("janela-cliente").close();
+    avisar(estado.editandoCliente ? "Cliente atualizado" : "Cliente adicionado");
+    await carregarQuadro();
+  } catch (erro) { $("erro-cliente").textContent = erro.message; }
+});
+
+$("apagar-cliente").onclick = async () => {
+  const c = estado.editandoCliente;
+  if (!c || !confirm(`Tirar "${c.nome}" da lista de novos clientes?`)) return;
+  try {
+    await api("/api/novos-clientes/" + c.id, { method: "DELETE" });
+    $("janela-cliente").close(); avisar("Cliente removido"); await carregarQuadro();
+  } catch (erro) { $("erro-cliente").textContent = erro.message; }
+};
 
 // ---------- histórico ----------
 async function carregarHistorico() {

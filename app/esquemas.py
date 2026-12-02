@@ -113,3 +113,34 @@ class Painel(BaseModel):
     gerado_em: datetime
     hoje: date
     colunas: list[Coluna]
+
+
+MES = r"^\d{4}-(0[1-9]|1[0-2])$"
+
+
+class NovoClienteEntrada(BaseModel):
+    nome: str = Field(min_length=1, max_length=100)
+    mes: str = Field(pattern=MES)
+    detalhe: str = Field("", max_length=80)
+
+
+class NovoClienteAlteracao(BaseModel):
+    nome: str | None = Field(None, min_length=1, max_length=100)
+    mes: str | None = Field(None, pattern=MES)
+    detalhe: str | None = Field(None, max_length=80)
+
+
+class NovoClienteSaida(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nome: str
+    mes: str
+    detalhe: str
+    criado_por: str
+    criado_em: datetime
+
+
+class NovosClientesDoMes(BaseModel):
+    mes: str
+    clientes: list[NovoClienteSaida]

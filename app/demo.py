@@ -10,7 +10,7 @@ from datetime import timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .modelos import Demanda, Pessoa, Status, agora
+from .modelos import Demanda, NovoCliente, Pessoa, Status, agora
 from .painel import hoje_local
 from .seguranca import gerar_hash
 
@@ -41,6 +41,12 @@ DEMANDAS = [
     ("diego", "Renovar alvará de funcionamento", "Mercado Bom Preço", "urgente", "a_fazer", 1),
 ]
 
+NOVOS_CLIENTES = [
+    ("Pet Shop Amigo Fiel", "Abertura de empresa"),
+    ("Studio Bella Forma", "Troca de contador"),
+    ("Construtora Horizonte", ""),
+]
+
 
 def popular(sessao: Session) -> None:
     if sessao.scalar(select(func.count(Pessoa.id))):
@@ -59,4 +65,7 @@ def popular(sessao: Session) -> None:
             criado_por="Rodrigo", atualizado_por=pessoas[login].nome,
             concluido_em=agora() if status == Status.FEITO else None,
         ))
+    mes = hoje.strftime("%Y-%m")
+    for nome, detalhe in NOVOS_CLIENTES:
+        sessao.add(NovoCliente(nome=nome, detalhe=detalhe, mes=mes, criado_por="Rodrigo"))
     sessao.commit()
