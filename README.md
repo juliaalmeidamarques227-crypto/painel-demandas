@@ -25,7 +25,8 @@ duas telas:
 | Ver histórico com quem alterou e quando | ✓ | ✓ |
 | Trocar a própria senha | ✓ | ✓ |
 | Adicionar, corrigir e tirar novos clientes do mês | ✓ | ✓ |
-| Excluir demanda | | ✓ |
+| Excluir demanda do próprio quadro | ✓ | ✓ |
+| Excluir demanda de qualquer pessoa | | ✓ |
 | Cadastrar pessoas, setores, cores e ordem das colunas na TV | | ✓ |
 | Redefinir senha de colaborador, desativar acesso | | ✓ |
 | Ver o link da TV | | ✓ |

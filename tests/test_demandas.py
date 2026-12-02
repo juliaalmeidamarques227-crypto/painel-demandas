@@ -54,14 +54,17 @@ def test_responsavel_inexistente_e_recusado(admin, equipe):
     assert r.status_code == 422
 
 
-def test_so_admin_exclui(cliente, equipe):
-    d = criar(cliente, equipe["ana"])
+def test_cada_um_exclui_do_proprio_quadro_e_admin_de_todos(cliente, equipe):
+    da_ana = criar(cliente, equipe["ana"])
+    da_bia = criar(cliente, equipe["bia"])
+    outra_da_bia = criar(cliente, equipe["bia"])
     cliente.post("/api/logout")
     entrar(cliente, "ana", "senha-ana")
-    assert cliente.delete(f"/api/demandas/{d['id']}").status_code == 403
+    assert cliente.delete(f"/api/demandas/{da_bia['id']}").status_code == 403
+    assert cliente.delete(f"/api/demandas/{da_ana['id']}").status_code == 204
     cliente.post("/api/logout")
     entrar(cliente)
-    assert cliente.delete(f"/api/demandas/{d['id']}").status_code == 204
+    assert cliente.delete(f"/api/demandas/{outra_da_bia['id']}").status_code == 204
 
 
 def test_painel_ordena_fazendo_atrasada_e_prioridade(admin, equipe):

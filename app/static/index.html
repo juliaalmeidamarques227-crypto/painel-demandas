@@ -177,7 +177,7 @@
     <div class="rodape-demanda" id="rodape-demanda"></div>
     <div class="erro" id="erro-demanda"></div>
     <div class="acoes">
-      <button type="button" class="btn perigo esquerda so-admin" id="apagar-demanda">Excluir</button>
+      <button type="button" class="btn perigo esquerda" id="apagar-demanda">Excluir</button>
       <button type="button" class="btn secundario" data-fechar>Cancelar</button>
       <button class="btn" value="salvar">Salvar</button>
     </div>
@@ -406,7 +406,8 @@ function abrirDemanda(d, responsavelId) {
   f.reset();
   estado.editando = d;
   $("titulo-janela").textContent = d ? "Editar demanda" : "Nova demanda";
-  $("apagar-demanda").hidden = !d || !estado.eu.admin;
+  // Exclui quem é responsável pela demanda; o administrador exclui de todos
+  $("apagar-demanda").hidden = !d || !(estado.eu.admin || d.responsavel_id === estado.eu.id);
   $("erro-demanda").textContent = "";
   if (d) {
     for (const campo of ["titulo", "cliente", "responsavel_id", "prioridade", "status", "descricao"]) f[campo].value = d[campo] ?? "";
