@@ -7,8 +7,8 @@
 ![Testes](https://github.com/juliaalmeidamarques227-crypto/painel-demandas/actions/workflows/testes.yml/badge.svg)
 
 Sistema web de gestão de demandas feito para um escritório de contabilidade real
-(HR Soluções Contábeis). Está **em uso no dia a dia da equipe**: cada pessoa acompanha as
-próprias tarefas no computador, e uma TV na parede mostra o quadro de todos, em tempo real.
+(HR Soluções Contábeis). Está **publicado e pronto para uso** pela equipe: cada pessoa acompanha
+as próprias tarefas no computador, e uma TV na parede mostra o quadro de todos, em tempo real.
 
 ![Painel na TV do escritório](docs/tv.png)
 <sub>Modo TV com dados de demonstração (pessoas e empresas fictícias).</sub>
@@ -160,9 +160,9 @@ O sistema também roda num computador da rede interna com `iniciar.bat` (Windows
 
 ## Como este projeto foi feito
 
-Este é meu primeiro sistema em uso real. Eu levantei o problema com a equipe do escritório,
-defini o que o sistema precisava fazer e como as telas deviam funcionar, testei cada versão
-com o pessoal, publiquei no Render e no Neon e migrei os dados.
+Este é meu primeiro sistema feito para uso real. Eu defini o que o sistema precisava fazer e
+como as telas deviam funcionar, testei cada versão, publiquei no Render e no Neon e migrei os
+dados.
 
 Usei o **Claude (IA da Anthropic) como ferramenta de apoio** para escrever boa parte do código,
 trabalhando por pull requests: eu descrevia o que precisava, revisava o resultado, testava e
