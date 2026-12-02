@@ -40,7 +40,7 @@ duas telas:
 - Coluna com mais demandas do que cabe na TV rola devagar sozinha.
 - **Novos clientes do mês:** a última coluna do quadro (laranja) lista as empresas que viraram
   clientes no mês. Qualquer pessoa clica no **+** para adicionar, ou no nome para corrigir ou
-  excluir. Na TV ela aparece com "Sejam bem-vindos!" e, no mês seguinte, sai sozinha.
+  excluir. Na TV ela fica sempre visível, com "Sejam bem-vindos!", e no mês seguinte começa vazia sozinha.
 - "Hoje" segue o fuso de São Paulo (`FUSO_HORARIO`), não o do servidor.
 
 ## Como rodar

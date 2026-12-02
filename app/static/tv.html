@@ -92,10 +92,9 @@ function nomeDoMes(mes) {
 }
 
 // Coluna extra, no fim do quadro, com as empresas que viraram clientes neste mês.
-// Só aparece quando há pelo menos uma cadastrada.
+// Fica sempre visível, mesmo antes de cadastrarem a primeira empresa do mês.
 function colunaNovosClientes() {
   const lista = novos.clientes;
-  if (!lista.length) return "";
   const cartoes = lista.map(c => `
     <div class="cartao-cliente">
       <div class="titulo">${esc(c.nome)}</div>
@@ -110,7 +109,7 @@ function colunaNovosClientes() {
         <div class="contagem"><b>${lista.length}</b>${lista.length === 1 ? "empresa" : "empresas"}</div>
       </div>
       <div class="boas-vindas">Sejam bem-vindos! 🎉</div>
-      <div class="lista" data-pessoa="clientes">${cartoes}</div>
+      <div class="lista" data-pessoa="clientes">${cartoes || '<div class="vazio">Os novos clientes do mês aparecem aqui.</div>'}</div>
     </section>`;
 }
 
