@@ -106,6 +106,16 @@ isso o banco fica fora):
 2. No Render: New > Blueprint, escolha este repositório e preencha `ADMIN_SENHA` e
    `DATABASE_URL`. `SECRET_KEY` e `TV_CHAVE` são geradas pelo próprio Render.
 
+Para levar o que já está cadastrado no escritório (equipe, demandas e novos clientes) para
+o Neon, feche o sistema no computador do escritório e rode, uma vez só:
+
+```
+.venv\Scripts\python -m app.copiar_para_nuvem "postgresql://...connection string do Neon..."
+```
+
+Faça isso **antes** de abrir o sistema no Render pela primeira vez (o script só copia para
+um banco vazio, para não duplicar nada).
+
 O `Dockerfile` serve para outros serviços que aceitem contêiner (Railway, Fly.io, Cloud Run).
 
 ## Como funciona
