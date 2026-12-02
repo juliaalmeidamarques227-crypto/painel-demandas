@@ -261,9 +261,14 @@ def alterar_demanda(demanda_id: int, dados: DemandaAlteracao,
 
 
 @app.delete("/api/demandas/{demanda_id}", status_code=204)
-def apagar_demanda(demanda_id: int, _: Pessoa = Depends(somente_admin),
+def apagar_demanda(demanda_id: int, pessoa: Pessoa = Depends(usuario_logado),
                    sessao: Session = Depends(obter_sessao)):
-    sessao.delete(_buscar(sessao, demanda_id))
+    """Cada pessoa exclui as demandas do próprio quadro; o administrador, de todos."""
+    d = _buscar(sessao, demanda_id)
+    if not pessoa.admin and d.responsavel_id != pessoa.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN,
+                            "Só quem é responsável pela demanda (ou o administrador) pode excluir.")
+    sessao.delete(d)
     sessao.commit()
 
 
