@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 import os
 import secrets
+import socket
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -142,12 +143,42 @@ def eu(pessoa: Pessoa = Depends(usuario_logado)):
     return pessoa
 
 
+def ip_na_rede() -> str | None:
+    """IP deste computador na rede do escritório (ex.: 192.168.0.15). Não envia nada."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))
+            ip = s.getsockname()[0]
+        return None if ip.startswith("127.") else ip
+    except OSError:
+        return None
+
+
+def endereco_do_sistema(request: Request) -> str:
+    """Endereço que funciona nos outros computadores e na TV.
+
+    Se ENDERECO_PUBLICO estiver definido (ex.: um link fixo de acesso de fora), usa ele.
+    Se o administrador abriu o sistema por "localhost", troca pelo IP na rede, porque
+    "localhost" na TV aponta para a própria TV.
+    """
+    fixo = os.environ.get("ENDERECO_PUBLICO", "").strip().rstrip("/")
+    if fixo:
+        return fixo + "/"
+    base = str(request.base_url)
+    host = request.url.hostname or ""
+    if host in ("localhost", "127.0.0.1", "::1") and (ip := ip_na_rede()):
+        base = base.replace(host, ip, 1)
+    return base
+
+
 @app.get("/api/tv/link")
 def link_tv(request: Request, _: Pessoa = Depends(somente_admin)):
+    base = endereco_do_sistema(request)
     chave = os.environ.get("TV_CHAVE", "")
     if not chave:
-        return {"link": None, "aviso": "Defina TV_CHAVE no servidor para a TV abrir sem login."}
-    return {"link": str(request.base_url) + "tv?chave=" + chave}
+        return {"link": None, "sistema": base,
+                "aviso": "Defina TV_CHAVE no servidor para a TV abrir sem login."}
+    return {"link": base + "tv?chave=" + chave, "sistema": base}
 
 
 # ---------- painel ----------

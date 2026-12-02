@@ -95,7 +95,7 @@
     <button data-aba="quadro" class="ativo">Quadro</button>
     <button data-aba="historico">Histórico</button>
     <button data-aba="equipe" class="so-admin">Equipe</button>
-    <a href="/tv" target="_blank" id="abrir-tv">Modo TV ↗</a>
+    <a href="/tv" id="abrir-tv">Modo TV</a>
     <span class="quem" id="quem"></span>
     <button id="btn-senha">Senha</button>
     <button id="btn-sair">Sair</button>
@@ -137,6 +137,11 @@
         <thead><tr><th>Nome</th><th>Setor</th><th>Login</th><th>Acesso</th><th>Na TV</th><th></th></tr></thead>
         <tbody id="equipe-linhas"></tbody>
       </table></div>
+    </div>
+    <div class="cartao">
+      <b>Link do sistema (para a equipe)</b>
+      <p class="suave">É este o endereço que cada pessoa abre no computador do escritório. Salve nos favoritos de todos.</p>
+      <div id="link-sistema" class="suave"></div>
     </div>
     <div class="cartao">
       <b>Link da TV</b>
@@ -510,6 +515,7 @@ async function carregarEquipe() {
     </tr>`).join("");
   const r = await api("/api/tv/link");
   $("link-tv").innerHTML = r.link ? `<a href="${esc(r.link)}" target="_blank">${esc(r.link)}</a>` : esc(r.aviso);
+  $("link-sistema").innerHTML = `<a href="${esc(r.sistema)}" target="_blank">${esc(r.sistema)}</a>`;
 }
 
 // Cores bem diferentes entre si, para cada coluna se destacar na TV

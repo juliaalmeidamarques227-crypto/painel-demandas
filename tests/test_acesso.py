@@ -1,3 +1,4 @@
+from app import main
 from conftest import entrar
 
 
@@ -75,3 +76,22 @@ def test_link_da_tv_so_para_admin(admin, equipe):
     admin.post("/api/logout")
     entrar(admin, "ana", "senha-ana")
     assert admin.get("/api/tv/link").status_code == 403
+
+
+def test_link_da_tv_nunca_usa_localhost(admin, monkeypatch):
+    monkeypatch.setattr(main, "ip_na_rede", lambda: "192.168.0.15")
+    r = admin.get("/api/tv/link", headers={"host": "localhost:8000"}).json()
+    assert r["link"] == "http://192.168.0.15:8000/tv?chave=chave-da-tv"
+    assert r["sistema"] == "http://192.168.0.15:8000/"
+
+
+def test_endereco_publico_fixo_tem_prioridade(admin, monkeypatch):
+    monkeypatch.setenv("ENDERECO_PUBLICO", "https://painel.exemplo.com.br/")
+    r = admin.get("/api/tv/link").json()
+    assert r["link"] == "https://painel.exemplo.com.br/tv?chave=chave-da-tv"
+
+
+def test_admin_cria_demanda_para_qualquer_pessoa(admin, equipe):
+    for login in ("ana", "bia"):
+        r = admin.post("/api/demandas", json={"titulo": "Conferir guias", "responsavel_id": equipe[login]})
+        assert r.status_code == 201 and r.json()["criado_por"] == "Rodrigo"

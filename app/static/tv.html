@@ -54,6 +54,10 @@
   .cartao-cliente { background: var(--cartao); border-radius: .5em; padding: .55em .7em; border-left: 5px solid var(--hr-laranja); }
   .cartao-cliente .titulo { font-weight: 700; font-size: 1.1em; line-height: 1.25; }
   .cartao-cliente .detalhe { color: var(--suave); font-size: .85em; }
+  /* Botão para voltar ao sistema: só aparece para quem abriu a TV logado (pelo botão "Modo TV").
+     Na TV fixa (link com chave) não aparece. */
+  .voltar[hidden] { display: none; }
+  .voltar { background: var(--hr-laranja); color: var(--hr-petroleo-escuro); font-weight: 700; text-decoration: none; border-radius: .5em; padding: .45em .9em; font-size: .95em; white-space: nowrap; }
   footer { padding: .3em 1.2em; color: var(--suave); font-size: .8em; display: flex; justify-content: space-between; }
   #conexao.falha { color: var(--urgente); font-weight: 600; }
 </style>
@@ -62,6 +66,7 @@
 <header>
   <img src="/static/logo.png" alt="HR Soluções Contábeis">
   <h1>Demandas da equipe</h1>
+  <a class="voltar" href="/" id="voltar" hidden>← Voltar ao sistema</a>
   <div class="resumo">
     <div><b id="total-abertas">–</b>em aberto</div>
     <div class="atraso"><b id="total-atrasadas">–</b>atrasadas</div>
@@ -76,6 +81,7 @@
 <script>
 const CHAVE = new URLSearchParams(location.search).get("chave") || "";
 const quadro = document.getElementById("quadro");
+if (!CHAVE) document.getElementById("voltar").hidden = false;
 
 function relogio() {
   const agora = new Date();
