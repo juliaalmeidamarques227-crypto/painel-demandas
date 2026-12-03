@@ -79,3 +79,16 @@ class NovoCliente(Base):
     detalhe: Mapped[str] = mapped_column(String(80), default="")  # ex.: "Abertura de empresa"
     criado_por: Mapped[str] = mapped_column(String(60), default="")
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=agora)
+
+
+class Mensagem(Base):
+    """Mensagem do chat da equipe. Só quem tem login vê; nunca aparece na TV."""
+
+    _tablename_ = "mensagens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    autor_id: Mapped[int] = mapped_column(ForeignKey("pessoas.id"), index=True)
+    texto: Mapped[str] = mapped_column(Text)
+    criado_em: Mapped[datetime] = mapped_column(DateTime, default=agora, index=True)
+
+    autor: Mapped[Pessoa] = relationship()
