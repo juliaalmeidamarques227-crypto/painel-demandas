@@ -15,13 +15,14 @@ import logging
 import os
 import secrets
 import socket
+from datetime import timedelta
 from contextlib import asynccontextmanager
 from pathlib import Path
  
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
  
@@ -372,6 +373,14 @@ def apagar_novo_cliente(cliente_id: int, _: Pessoa = Depends(usuario_logado),
  
  
 # ---------- chat da equipe ----------
+
+DIAS_DO_CHAT = 90  # mensagens mais velhas que isso são apagadas sozinhas
+
+
+def apagar_mensagens_antigas(sessao: Session) -> None:
+    """Apaga as mensagens com mais de 90 dias, para o banco gratuito não encher."""
+    limite = agora() - timedelta(days=DIAS_DO_CHAT)
+    sessao.execute(delete(Mensagem).where(Mensagem.criado_em < limite))
  
 def para_mensagem_saida(m: Mensagem) -> MensagemSaida:
     """Junta a mensagem com o nome e a cor de quem escreveu."""
@@ -400,6 +409,8 @@ def enviar_mensagem(dados: MensagemEntrada, pessoa: Pessoa = Depends(usuario_log
     texto = dados.texto.strip()
     if not texto:
         raise HTTPException(422, "Escreva alguma coisa antes de enviar.")
+        
+    apagar_mensagens_antigas(sessao)
     m = Mensagem(autor_id=pessoa.id, texto=texto)
     sessao.add(m)
     sessao.commit()
