@@ -82,9 +82,9 @@ class NovoCliente(Base):
 
 
 class Mensagem(Base):
-    """Mensagem do chat da equipe. Só quem tem login vê; nunca aparece na TV."""
+    """Mensagem do chat da equipe. Só quem tem login escreve; as últimas aparecem na TV."""
 
-    _tablename_ = "mensagens"
+    __tablename__ = "mensagens"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     autor_id: Mapped[int] = mapped_column(ForeignKey("pessoas.id"), index=True)
