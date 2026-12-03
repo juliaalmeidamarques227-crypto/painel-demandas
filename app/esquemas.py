@@ -130,18 +130,4 @@ class NovoClienteAlteracao(BaseModel):
     detalhe: str | None = Field(None, max_length=80)
 
 
-class MensagemEntrada(BaseModel):
-    """O que chega quando alguém envia uma mensagem no chat."""
 
-    texto: str = Field(min_length=1, max_length=1000)
-
-
-class MensagemSaida(BaseModel):
-    """O que o sistema devolve para mostrar uma mensagem na tela ou na TV."""
-
-    id: int
-    autor_id: int
-    autor_nome: str
-    autor_cor: str
-    texto: str
-    criado_em: datetime
