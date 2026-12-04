@@ -60,6 +60,10 @@
   .voltar { background: var(--hr-laranja); color: var(--hr-petroleo-escuro); font-weight: 700; text-decoration: none; border-radius: .5em; padding: .45em .9em; font-size: .95em; white-space: nowrap; }
   /* Cantinho do chat: na TV fica um pouco maior e acima do rodapé */
   .cantinho-chat { font-size: .95em; width: 24em; right: 1em; bottom: 2.4em; cursor: default; }
+  /* Na TV o cantinho é branco, para se destacar do fundo escuro */
+  .cantinho-chat { background: #fff; color: var(--hr-petroleo-escuro); border: 0; border-top: .3em solid var(--hr-laranja); box-shadow: 0 .5em 2em rgba(0,0,0,.45); }
+  .cantinho-chat .cantinho-titulo { color: var(--hr-petroleo); }
+  .cantinho-chat .cantinho-hora { color: #5b6475; }
   footer { padding: .3em 1.2em; color: var(--suave); font-size: .8em; display: flex; justify-content: space-between; }
   #conexao.falha { color: var(--urgente); font-weight: 600; }
 </style>
