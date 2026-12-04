@@ -45,7 +45,7 @@ function iniciais(nome) {
 
 // ---------- cantinho "ao vivo" do chat (Quadro e TV) ----------
 // Mostra as últimas mensagens de HOJE num canto da tela. Sem mensagem hoje, o cantinho some.
-function desenharCantinhoChat(caixa, mensagens, quantas = 4) {
+function desenharCantinhoChat(caixa, mensagens, quantas = 3) {
   const hoje = new Date().toDateString();
   const deHoje = mensagens
     .filter(m => new Date(m.criado_em + "Z").toDateString() === hoje)
@@ -58,9 +58,9 @@ function desenharCantinhoChat(caixa, mensagens, quantas = 4) {
   caixa.innerHTML = '<div class="cantinho-titulo">💬 Chat da equipe</div>' + deHoje.map(m => {
     const hora = new Date(m.criado_em + "Z").toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
     const nova = jaTinha.has(String(m.id)) ? "" : " nova";  // só a que acabou de chegar ganha a animação
-    return `<div class="cantinho-msg${nova}" style="--cor:${esc(m.autor_cor)}">
-      <b>${esc(m.autor_nome)}</b> <span class="cantinho-hora">${hora}</span>
-      <div class="cantinho-texto">${esc(m.texto)}</div>
+    // Uma linha por mensagem: "Ana 10:32 texto..." (texto longo é cortado com reticências)
+    return `<div class="cantinho-msg${nova}" style="--cor:${esc(m.autor_cor)}" title="${esc(m.texto)}">
+      <b>${esc(m.autor_nome)}</b> <span class="cantinho-hora">${hora}</span> ${esc(m.texto)}
     </div>`;
   }).join("");
 }

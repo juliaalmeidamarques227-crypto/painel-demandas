@@ -7,7 +7,7 @@
 <link rel="icon" href="/static/icone.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/estilo.css?v=2">
+<link rel="stylesheet" href="/static/estilo.css?v=3">
 <style>
   /* A TV usa sempre o tema escuro: cansa menos a vista e destaca as cores. */
   :root {
@@ -59,7 +59,7 @@
   .voltar[hidden] { display: none; }
   .voltar { background: var(--hr-laranja); color: var(--hr-petroleo-escuro); font-weight: 700; text-decoration: none; border-radius: .5em; padding: .45em .9em; font-size: .95em; white-space: nowrap; }
   /* Cantinho do chat: na TV fica um pouco maior e acima do rodapé */
-  .cantinho-chat { font-size: .95em; width: 24em; right: 1em; bottom: 2.4em; cursor: default; }
+  .cantinho-chat { font-size: .75em; width: 26em; right: .8em; bottom: 2.2em; cursor: default; }
   /* Na TV o cantinho é branco, para se destacar do fundo escuro */
   .cantinho-chat { background: #fff; color: var(--hr-petroleo-escuro); border: 0; border-top: .3em solid var(--hr-laranja); box-shadow: 0 .5em 2em rgba(0,0,0,.45); }
   .cantinho-chat .cantinho-titulo { color: var(--hr-petroleo); }
@@ -84,7 +84,7 @@
 <div id="cantinho-chat" class="cantinho-chat" hidden></div>
 <footer><span id="conexao">Conectando…</span><span>Atualiza sozinho a cada 20 segundos</span></footer>
 
-<script src="/static/comum.js?v=2"></script>
+<script src="/static/comum.js?v=3"></script>
 <script>
 const CHAVE = new URLSearchParams(location.search).get("chave") || "";
 const quadro = document.getElementById("quadro");
