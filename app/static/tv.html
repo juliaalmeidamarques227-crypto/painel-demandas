@@ -58,6 +58,8 @@
      Na TV fixa (link com chave) não aparece. */
   .voltar[hidden] { display: none; }
   .voltar { background: var(--hr-laranja); color: var(--hr-petroleo-escuro); font-weight: 700; text-decoration: none; border-radius: .5em; padding: .45em .9em; font-size: .95em; white-space: nowrap; }
+  /* Cantinho do chat: na TV fica um pouco maior e acima do rodapé */
+  .cantinho-chat { font-size: .95em; width: 24em; right: 1em; bottom: 2.4em; cursor: default; }
   footer { padding: .3em 1.2em; color: var(--suave); font-size: .8em; display: flex; justify-content: space-between; }
   #conexao.falha { color: var(--urgente); font-weight: 600; }
 </style>
@@ -75,6 +77,7 @@
   <div class="relogio"><div class="hora" id="hora"></div><div class="data" id="data"></div></div>
 </header>
 <main id="quadro"></main>
+<div id="cantinho-chat" class="cantinho-chat" hidden></div>
 <footer><span id="conexao">Conectando…</span><span>Atualiza sozinho a cada 20 segundos</span></footer>
 
 <script src="/static/comum.js"></script>
@@ -182,7 +185,17 @@ function rolarColunas() {
   }
 }
 
+// Chat ao vivo no cantinho: busca as últimas mensagens a cada 5 s.
+// Busca sempre as últimas (e não só as novas) para que uma mensagem apagada também saia da TV.
+async function atualizarChat() {
+  try {
+    const r = await fetch("/api/chat?limite=6&chave=" + encodeURIComponent(CHAVE));
+    if (r.ok) desenharCantinhoChat(document.getElementById("cantinho-chat"), await r.json());
+  } catch { /* sem conexão: tenta de novo daqui a 5 s */ }
+}
+
 relogio(); setInterval(relogio, 1000);
+atualizarChat(); setInterval(atualizarChat, 5000);
 atualizar(); setInterval(atualizar, 20000);
 setInterval(rolarColunas, 50);
 </script>

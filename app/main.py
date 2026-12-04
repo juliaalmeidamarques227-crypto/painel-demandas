@@ -15,13 +15,14 @@ import logging
 import os
 import secrets
 import socket
+from datetime import timedelta
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -29,11 +30,12 @@ from . import banco
 from .config import carregar_env
 from .banco import obter_sessao
 from .esquemas import (
-    MES, DemandaAlteracao, DemandaEntrada, DemandaSaida, Login, NovoClienteAlteracao,
-    NovoClienteEntrada, NovoClienteSaida, NovosClientesDoMes, Painel,
+    MES, DemandaAlteracao, DemandaEntrada, DemandaSaida, Login, MensagemEntrada,
+    MensagemSaida, NovoClienteAlteracao, NovoClienteEntrada, NovoClienteSaida,
+    NovosClientesDoMes, Painel,
     PessoaAlteracao, PessoaEntrada, PessoaSaida, TrocaSenha,
 )
-from .modelos import Demanda, NovoCliente, Pessoa, Status, agora
+from .modelos import Demanda, Mensagem, NovoCliente, Pessoa, Status, agora
 from .painel import hoje_local, montar_painel, para_saida
 from .seguranca import conferir_senha, gerar_hash
 
@@ -367,4 +369,63 @@ def alterar_novo_cliente(cliente_id: int, dados: NovoClienteAlteracao,
 def apagar_novo_cliente(cliente_id: int, _: Pessoa = Depends(usuario_logado),
                         sessao: Session = Depends(obter_sessao)):
     sessao.delete(_buscar_novo_cliente(sessao, cliente_id))
+    sessao.commit()
+
+
+# ---------- chat da equipe ----------
+
+DIAS_DO_CHAT = 90  # mensagens mais velhas que isso são apagadas sozinhas
+
+
+def apagar_mensagens_antigas(sessao: Session) -> None:
+    """Apaga as mensagens com mais de 90 dias, para o banco gratuito não encher."""
+    limite = agora() - timedelta(days=DIAS_DO_CHAT)
+    sessao.execute(delete(Mensagem).where(Mensagem.criado_em < limite))
+
+def para_mensagem_saida(m: Mensagem) -> MensagemSaida:
+    """Junta a mensagem com o nome e a cor de quem escreveu."""
+    return MensagemSaida(id=m.id, autor_id=m.autor_id, autor_nome=m.autor.nome,
+                         autor_cor=m.autor.cor, texto=m.texto, criado_em=m.criado_em)
+
+
+@app.get("/api/chat", response_model=list[MensagemSaida])
+def ver_chat(request: Request, depois: int = 0, limite: int = Query(50, ge=1, le=500),
+             chave: str | None = None, sessao: Session = Depends(obter_sessao)):
+    """Mensagens do chat. A TV lê com a chave; o computador, com login.
+
+    `depois` = número da última mensagem que a tela já tem; volta só as mais novas.
+    """
+    if not chave_tv_valida(chave):
+        usuario_logado(request, sessao)
+    consulta = select(Mensagem).where(Mensagem.id > depois)
+    consulta = consulta.order_by(Mensagem.id.desc()).limit(limite)
+    mensagens = sessao.scalars(consulta).all()
+    return [para_mensagem_saida(m) for m in reversed(mensagens)]
+
+
+@app.post("/api/chat", response_model=MensagemSaida, status_code=201)
+def enviar_mensagem(dados: MensagemEntrada, pessoa: Pessoa = Depends(usuario_logado),
+                    sessao: Session = Depends(obter_sessao)):
+    texto = dados.texto.strip()
+    if not texto:
+        raise HTTPException(422, "Escreva alguma coisa antes de enviar.")
+
+    apagar_mensagens_antigas(sessao)
+    m = Mensagem(autor_id=pessoa.id, texto=texto)
+    sessao.add(m)
+    sessao.commit()
+    return para_mensagem_saida(m)
+
+
+@app.delete("/api/chat/{mensagem_id}", status_code=204)
+def apagar_mensagem(mensagem_id: int, pessoa: Pessoa = Depends(usuario_logado),
+                    sessao: Session = Depends(obter_sessao)):
+    """Só quem escreveu (ou o administrador) apaga a mensagem."""
+    m = sessao.get(Mensagem, mensagem_id)
+    if m is None:
+        raise HTTPException(404, "Mensagem não encontrada.")
+    if not pessoa.admin and m.autor_id != pessoa.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN,
+                            "Só quem escreveu (ou o administrador) pode apagar a mensagem.")
+    sessao.delete(m)
     sessao.commit()

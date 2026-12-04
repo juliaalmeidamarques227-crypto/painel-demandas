@@ -94,6 +94,7 @@
   <nav>
     <button data-aba="quadro" class="ativo">Quadro</button>
     <button data-aba="historico">Histórico</button>
+    <button data-aba="chat">Chat <span class="contador" id="chat-novas" hidden></span></button>
     <button data-aba="equipe" class="so-admin">Equipe</button>
     <a href="/tv" id="abrir-tv">Modo TV</a>
     <span class="quem" id="quem"></span>
@@ -129,6 +130,18 @@
       </table></div>
     </div>
   </section>
+
+  <section id="aba-chat" hidden>
+    <div class="cartao chat">
+      <div id="chat-mensagens" class="chat-mensagens"></div>
+      <form id="form-chat" class="chat-envio">
+        <input name="texto" maxlength="1000" autocomplete="off" placeholder="Escreva uma mensagem para a equipe…">
+        <button class="btn">Enviar</button>
+      </form>
+    </div>
+  </section>
+
+  <div id="cantinho-chat" class="cantinho-chat" title="Abrir o chat" hidden></div>
 
   <section id="aba-equipe" hidden>
     <div class="cartao">
@@ -299,10 +312,12 @@ async function iniciar() {
 // ---------- abas ----------
 document.querySelectorAll("nav [data-aba]").forEach(botao => botao.onclick = () => {
   document.querySelectorAll("nav [data-aba]").forEach(b => b.classList.toggle("ativo", b === botao));
-  for (const aba of ["quadro", "historico", "equipe"]) $("aba-" + aba).hidden = aba !== botao.dataset.aba;
+  for (const aba of ["quadro", "historico", "chat", "equipe"]) $("aba-" + aba).hidden = aba !== botao.dataset.aba;
   if (botao.dataset.aba === "historico") carregarHistorico();
   if (botao.dataset.aba === "equipe") carregarEquipe();
   if (botao.dataset.aba === "quadro") carregarQuadro();
+  if (botao.dataset.aba === "chat") abrirChat();
+  atualizarCantinho();
 });
 
 // ---------- quadro ----------
@@ -578,6 +593,94 @@ $("form-senha").addEventListener("submit", async e => {
     $("janela-senha").close(); avisar("Senha trocada");
   } catch (erro) { $("erro-senha").textContent = erro.message; }
 });
+
+// ---------- chat da equipe ----------
+const chat = { mensagens: [], ultimoId: 0, novas: 0 };
+
+function horaDaMensagem(m) {
+  // O servidor guarda em UTC sem fuso; o "Z" avisa o navegador para converter para o horário local
+  const d = new Date(m.criado_em + "Z");
+  const hora = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === new Date().toDateString() ? hora : d.toLocaleDateString("pt-BR") + " " + hora;
+}
+
+function desenharChat() {
+  const caixa = $("chat-mensagens");
+  if (!chat.mensagens.length) {
+    caixa.innerHTML = '<p class="suave">Nenhuma mensagem ainda. Escreva a primeira!</p>';
+    return;
+  }
+  caixa.innerHTML = chat.mensagens.map(m => {
+    const minha = m.autor_id === estado.eu.id;
+    const podeApagar = minha || estado.eu.admin;
+    return `<div class="msg${minha ? " minha" : ""}" style="--cor:${esc(m.autor_cor)}">
+      <div class="msg-topo"><b>${esc(m.autor_nome)}</b> <span class="suave">${horaDaMensagem(m)}</span>
+        ${podeApagar ? `<button class="msg-apagar" data-id="${m.id}" title="Apagar mensagem">×</button>` : ""}</div>
+      <div class="msg-texto">${esc(m.texto)}</div>
+    </div>`;
+  }).join("");
+  caixa.scrollTop = caixa.scrollHeight;  // desce até a mensagem mais nova
+}
+
+function mostrarContador() {
+  const c = $("chat-novas");
+  c.textContent = chat.novas;
+  c.hidden = chat.novas === 0;
+}
+
+async function buscarMensagens() {
+  const novas = await api("/api/chat?depois=" + chat.ultimoId + (chat.ultimoId ? "" : "&limite=200"));
+  if (!novas.length) return;
+  const primeiraVez = chat.ultimoId === 0;
+  chat.mensagens.push(...novas);
+  chat.ultimoId = novas[novas.length - 1].id;
+  if ($("aba-chat").hidden && !primeiraVez) {
+    chat.novas += novas.filter(m => m.autor_id !== estado.eu.id).length;
+    mostrarContador();
+  }
+  if (!$("aba-chat").hidden) desenharChat();
+}
+
+async function abrirChat() {
+  chat.novas = 0; mostrarContador();
+  await buscarMensagens();
+  desenharChat();
+  $("form-chat").texto.focus();
+}
+
+$("form-chat").addEventListener("submit", async e => {
+  e.preventDefault();
+  const campo = e.target.texto;
+  if (!campo.value.trim()) return;
+  try {
+    await api("/api/chat", { method: "POST", body: { texto: campo.value } });
+    campo.value = "";
+    await buscarMensagens();
+  } catch (erro) { avisar(erro.message); }
+});
+
+$("chat-mensagens").addEventListener("click", async e => {
+  const botao = e.target.closest(".msg-apagar");
+  if (!botao) return;
+  try {
+    await api("/api/chat/" + botao.dataset.id, { method: "DELETE" });
+    chat.mensagens = chat.mensagens.filter(m => m.id !== Number(botao.dataset.id));
+    desenharChat();
+  } catch (erro) { avisar(erro.message); }
+});
+
+// Cantinho "ao vivo": só aparece na aba Quadro; clicar nele abre a aba Chat
+function atualizarCantinho() {
+  const caixa = $("cantinho-chat");
+  if ($("aba-quadro").hidden) { caixa.hidden = true; caixa.dataset.ids = ""; return; }
+  desenharCantinhoChat(caixa, chat.mensagens);
+}
+$("cantinho-chat").onclick = () => document.querySelector('nav [data-aba="chat"]').click();
+
+// Procura mensagens novas a cada 5 s, em qualquer aba (para o contador e o cantinho funcionarem)
+setInterval(() => {
+  if (!$("sistema").hidden) buscarMensagens().then(atualizarCantinho).catch(() => {});
+}, 5000);
 
 // Atualiza o quadro a cada 30 s, quando nenhuma janela está aberta
 setInterval(() => {
