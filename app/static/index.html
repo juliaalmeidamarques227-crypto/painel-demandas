@@ -243,6 +243,8 @@ dialog h2 { margin: 0 0 12px; font-size: 18px; }
   
 </section>
   
+<div id="cantinho-chat" class="cantinho-chat" title="Abrir o chat" hidden></div>
+  
 <section id="aba-equipe" hidden>
     
 <div class="cartao">
@@ -531,6 +533,8 @@ if (botao.dataset.aba === "equipe") carregarEquipe();
 if (botao.dataset.aba === "quadro") carregarQuadro();
   
 if (botao.dataset.aba === "chat") abrirChat();
+  
+atualizarCantinho();
 });
 // ---------- quadro ----------
 async function carregarPessoas() {
@@ -1101,10 +1105,20 @@ desenharChat();
   
 } catch (erro) { avisar(erro.message); }
 });
-// Procura mensagens novas a cada 5 s, em qualquer aba (para o contador funcionar)
+// Cantinho "ao vivo": só aparece na aba Quadro; clicar nele abre a aba Chat
+function atualizarCantinho() {
+  
+const caixa = $("cantinho-chat");
+  
+if ($("aba-quadro").hidden) { caixa.hidden = true; caixa.dataset.ids = ""; return; }
+  
+desenharCantinhoChat(caixa, chat.mensagens);
+}
+$("cantinho-chat").onclick = () => document.querySelector('nav [data-aba="chat"]').click();
+// Procura mensagens novas a cada 5 s, em qualquer aba (para o contador e o cantinho funcionarem)
 setInterval(() => {
   
-if (!$("sistema").hidden) buscarMensagens().catch(() => {});
+if (!$("sistema").hidden) buscarMensagens().then(atualizarCantinho).catch(() => {});
 }, 5000);
 // Atualiza o quadro a cada 30 s, quando nenhuma janela está aberta
 setInterval(() => {

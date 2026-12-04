@@ -42,3 +42,25 @@ function etiquetas(d, hoje) {
 function iniciais(nome) {
   return nome.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join("");
 }
+
+// ---------- cantinho "ao vivo" do chat (Quadro e TV) ----------
+// Mostra as últimas mensagens de HOJE num canto da tela. Sem mensagem hoje, o cantinho some.
+function desenharCantinhoChat(caixa, mensagens, quantas = 4) {
+  const hoje = new Date().toDateString();
+  const deHoje = mensagens
+    .filter(m => new Date(m.criado_em + "Z").toDateString() === hoje)
+    .slice(-quantas);
+  const ids = deHoje.map(m => m.id).join(",");
+  if (caixa.dataset.ids === ids) return;  // nada mudou: não redesenha
+  const jaTinha = new Set((caixa.dataset.ids || "").split(","));
+  caixa.dataset.ids = ids;
+  caixa.hidden = deHoje.length === 0;
+  caixa.innerHTML = '<div class="cantinho-titulo">💬 Chat da equipe</div>' + deHoje.map(m => {
+    const hora = new Date(m.criado_em + "Z").toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    const nova = jaTinha.has(String(m.id)) ? "" : " nova";  // só a que acabou de chegar ganha a animação
+    return `<div class="cantinho-msg${nova}" style="--cor:${esc(m.autor_cor)}">
+      <b>${esc(m.autor_nome)}</b> <span class="cantinho-hora">${hora}</span>
+      <div class="cantinho-texto">${esc(m.texto)}</div>
+    </div>`;
+  }).join("");
+}

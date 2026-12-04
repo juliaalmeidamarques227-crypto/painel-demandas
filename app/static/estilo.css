@@ -67,3 +67,14 @@ label.check input { width: auto; }
 .msg-apagar { margin-left: auto; background: none; border: 0; color: var(--suave); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 2px; }
 .msg-apagar:hover { color: var(--erro); }
 .chat-envio { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--borda); }
+
+/* ---------- cantinho "ao vivo" do chat (Quadro e TV) ---------- */
+.cantinho-chat { position: fixed; right: 16px; bottom: 16px; z-index: 20; width: min(320px, calc(100vw - 32px)); max-height: 45vh; overflow: hidden; display: flex; flex-direction: column; gap: 6px; background: var(--cartao); border: 1px solid var(--borda); border-top: 3px solid var(--hr-laranja); border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.18); padding: 10px 12px; font-size: 13px; cursor: pointer; }
+.cantinho-chat[hidden] { display: none; }
+.cantinho-titulo { font-weight: 700; color: var(--suave); }
+.cantinho-msg { border-left: 3px solid var(--cor); padding-left: 8px; }
+.cantinho-msg.nova { animation: chegou .5s ease-out; }
+.cantinho-msg b { color: var(--cor); }
+.cantinho-hora { color: var(--suave); font-size: .9em; }
+.cantinho-texto { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@keyframes chegou { from { opacity: 0; transform: translateY(8px); } }
