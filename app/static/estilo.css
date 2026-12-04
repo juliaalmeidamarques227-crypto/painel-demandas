@@ -54,3 +54,16 @@ label.check input { width: auto; }
 .cartao-demanda.p-baixa { border-left-color: var(--baixa); }
 .cartao-demanda.feito { opacity: .55; }
 .cartao-demanda.feito .titulo { text-decoration: line-through; }
+
+/* ---------- chat da equipe ---------- */
+.contador { background: var(--urgente); color: #fff; border-radius: 999px; padding: 0 7px; font-size: 12px; font-weight: 600; margin-left: 4px; }
+.chat { display: flex; flex-direction: column; height: calc(100vh - 140px); max-width: 900px; margin: 0 auto; padding: 0; overflow: hidden; }
+.chat-mensagens { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.msg { border-left: 4px solid var(--cor); background: var(--fundo); border-radius: 8px; padding: 8px 12px; max-width: 75%; align-self: flex-start; }
+.msg.minha { align-self: flex-end; }
+.msg-topo { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+.msg-topo b { color: var(--cor); }
+.msg-texto { white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg-apagar { margin-left: auto; background: none; border: 0; color: var(--suave); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 2px; }
+.msg-apagar:hover { color: var(--erro); }
+.chat-envio { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--borda); }
