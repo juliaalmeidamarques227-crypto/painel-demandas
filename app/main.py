@@ -1,5 +1,5 @@
 """Servidor web do painel de demandas.
- 
+
 Rodar localmente:  uvicorn app.main:app --reload
 Variáveis de ambiente (veja .env.example):
 - ADMIN_LOGIN / ADMIN_SENHA: primeiro administrador, criado quando o banco está vazio.
@@ -8,9 +8,9 @@ Variáveis de ambiente (veja .env.example):
 - DATABASE_URL: PostgreSQL em produção. Sem ela, usa SQLite em dados/demandas.db.
 - DEMO=1: preenche o banco vazio com uma equipe e demandas de exemplo.
 """
- 
+
 from __future__ import annotations
- 
+
 import logging
 import os
 import secrets
@@ -18,14 +18,14 @@ import socket
 from datetime import timedelta
 from contextlib import asynccontextmanager
 from pathlib import Path
- 
+
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
- 
+
 from . import banco
 from .config import carregar_env
 from .banco import obter_sessao
@@ -38,12 +38,12 @@ from .esquemas import (
 from .modelos import Demanda, Mensagem, NovoCliente, Pessoa, Status, agora
 from .painel import hoje_local, montar_painel, para_saida
 from .seguranca import conferir_senha, gerar_hash
- 
+
 carregar_env()  # antes de ler qualquer variável
 log = logging.getLogger("painel")
 ESTATICOS = Path(__file__).parent / "static"
- 
- 
+
+
 def criar_admin_inicial(sessao: Session) -> None:
     """Na primeira vez (banco sem ninguém), cria o administrador pelas variáveis de ambiente."""
     if sessao.scalar(select(func.count(Pessoa.id))):
@@ -57,8 +57,8 @@ def criar_admin_inicial(sessao: Session) -> None:
                       login=login, senha_hash=gerar_hash(senha), admin=True,
                       cor="#0B3A4A", ordem=0))
     sessao.commit()
- 
- 
+
+
 @asynccontextmanager
 async def ciclo_de_vida(_: FastAPI):
     if banco.motor is None:  # os testes já iniciam o banco em memória
@@ -69,8 +69,8 @@ async def ciclo_de_vida(_: FastAPI):
             popular(sessao)
         criar_admin_inicial(sessao)
     yield
- 
- 
+
+
 app = FastAPI(title="Painel de Demandas", lifespan=ciclo_de_vida)
 app.add_middleware(
     SessionMiddleware,
@@ -81,50 +81,50 @@ app.add_middleware(
     https_only=os.environ.get("COOKIE_SEGURO") == "1",
 )
 app.mount("/static", StaticFiles(directory=ESTATICOS), name="static")
- 
- 
+
+
 # ---------- quem está usando ----------
- 
+
 def usuario_logado(request: Request, sessao: Session = Depends(obter_sessao)) -> Pessoa:
     pessoa_id = request.session.get("pessoa_id")
     pessoa = sessao.get(Pessoa, pessoa_id) if pessoa_id else None
     if pessoa is None or not pessoa.ativo:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Faça login para continuar.")
     return pessoa
- 
- 
+
+
 def somente_admin(pessoa: Pessoa = Depends(usuario_logado)) -> Pessoa:
     if not pessoa.admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Só o administrador pode fazer isso.")
     return pessoa
- 
- 
+
+
 def chave_tv_valida(chave: str | None) -> bool:
     esperada = os.environ.get("TV_CHAVE", "")
     return bool(esperada and chave and secrets.compare_digest(esperada, chave))
- 
- 
+
+
 # ---------- páginas ----------
- 
+
 @app.get("/", include_in_schema=False)
 def tela_gestao():
     return FileResponse(ESTATICOS / "index.html")
- 
- 
+
+
 @app.get("/tv", include_in_schema=False)
 def tela_tv(request: Request, chave: str | None = None):
     if not chave_tv_valida(chave) and not request.session.get("pessoa_id"):
         return RedirectResponse("/")
     return FileResponse(ESTATICOS / "tv.html")
- 
- 
+
+
 @app.get("/saude", include_in_schema=False)
 def saude():
     return {"ok": True}
- 
- 
+
+
 # ---------- login ----------
- 
+
 @app.post("/api/login")
 def entrar(dados: Login, request: Request, sessao: Session = Depends(obter_sessao)):
     pessoa = sessao.scalar(select(Pessoa).where(Pessoa.login == dados.login.strip().lower()))
@@ -132,19 +132,19 @@ def entrar(dados: Login, request: Request, sessao: Session = Depends(obter_sessa
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Login ou senha incorretos.")
     request.session["pessoa_id"] = pessoa.id
     return PessoaSaida.model_validate(pessoa)
- 
- 
+
+
 @app.post("/api/logout")
 def sair(request: Request):
     request.session.clear()
     return {"ok": True}
- 
- 
+
+
 @app.get("/api/eu", response_model=PessoaSaida)
 def eu(pessoa: Pessoa = Depends(usuario_logado)):
     return pessoa
- 
- 
+
+
 def ip_na_rede() -> str | None:
     """IP deste computador na rede do escritório (ex.: 192.168.0.15). Não envia nada."""
     try:
@@ -154,11 +154,11 @@ def ip_na_rede() -> str | None:
         return None if ip.startswith("127.") else ip
     except OSError:
         return None
- 
- 
+
+
 def endereco_do_sistema(request: Request) -> str:
     """Endereço que funciona nos outros computadores e na TV.
- 
+
     Se ENDERECO_PUBLICO estiver definido (ex.: um link fixo de acesso de fora), usa ele.
     Se o administrador abriu o sistema por "localhost", troca pelo IP na rede, porque
     "localhost" na TV aponta para a própria TV.
@@ -171,8 +171,8 @@ def endereco_do_sistema(request: Request) -> str:
     if host in ("localhost", "127.0.0.1", "::1") and (ip := ip_na_rede()):
         base = base.replace(host, ip, 1)
     return base
- 
- 
+
+
 @app.get("/api/tv/link")
 def link_tv(request: Request, _: Pessoa = Depends(somente_admin)):
     base = endereco_do_sistema(request)
@@ -181,10 +181,10 @@ def link_tv(request: Request, _: Pessoa = Depends(somente_admin)):
         return {"link": None, "sistema": base,
                 "aviso": "Defina TV_CHAVE no servidor para a TV abrir sem login."}
     return {"link": base + "tv?chave=" + chave, "sistema": base}
- 
- 
+
+
 # ---------- painel ----------
- 
+
 @app.get("/api/painel", response_model=Painel)
 def ver_painel(request: Request, chave: str | None = None,
                sessao: Session = Depends(obter_sessao)):
@@ -192,25 +192,25 @@ def ver_painel(request: Request, chave: str | None = None,
     if not chave_tv_valida(chave):
         usuario_logado(request, sessao)
     return montar_painel(sessao)
- 
- 
+
+
 # ---------- demandas ----------
- 
+
 def _pessoa_valida(sessao: Session, pessoa_id: int) -> Pessoa:
     pessoa = sessao.get(Pessoa, pessoa_id)
     if pessoa is None or not pessoa.ativo:
         raise HTTPException(422, "Responsável não encontrado.")
     return pessoa
- 
- 
+
+
 def _aplicar_status(d: Demanda, novo: Status) -> None:
     if novo == Status.FEITO and d.status != Status.FEITO:
         d.concluido_em = agora()
     elif novo != Status.FEITO:
         d.concluido_em = None
     d.status = novo
- 
- 
+
+
 @app.post("/api/demandas", response_model=DemandaSaida, status_code=201)
 def criar_demanda(dados: DemandaEntrada, pessoa: Pessoa = Depends(usuario_logado),
                   sessao: Session = Depends(obter_sessao)):
@@ -221,8 +221,8 @@ def criar_demanda(dados: DemandaEntrada, pessoa: Pessoa = Depends(usuario_logado
     sessao.add(d)
     sessao.commit()
     return para_saida(d, hoje_local())
- 
- 
+
+
 @app.get("/api/demandas", response_model=list[DemandaSaida])
 def listar_demandas(responsavel_id: int | None = None, status_: Status | None = None,
                     limite: int = 200, _: Pessoa = Depends(usuario_logado),
@@ -235,15 +235,15 @@ def listar_demandas(responsavel_id: int | None = None, status_: Status | None = 
         consulta = consulta.where(Demanda.status == status_)
     hoje = hoje_local()
     return [para_saida(d, hoje) for d in sessao.scalars(consulta)]
- 
- 
+
+
 def _buscar(sessao: Session, demanda_id: int) -> Demanda:
     d = sessao.get(Demanda, demanda_id)
     if d is None:
         raise HTTPException(404, "Demanda não encontrada.")
     return d
- 
- 
+
+
 @app.patch("/api/demandas/{demanda_id}", response_model=DemandaSaida)
 def alterar_demanda(demanda_id: int, dados: DemandaAlteracao,
                     pessoa: Pessoa = Depends(usuario_logado),
@@ -260,8 +260,8 @@ def alterar_demanda(demanda_id: int, dados: DemandaAlteracao,
     d.atualizado_em = agora()
     sessao.commit()
     return para_saida(d, hoje_local())
- 
- 
+
+
 @app.delete("/api/demandas/{demanda_id}", status_code=204)
 def apagar_demanda(demanda_id: int, pessoa: Pessoa = Depends(usuario_logado),
                    sessao: Session = Depends(obter_sessao)):
@@ -272,15 +272,15 @@ def apagar_demanda(demanda_id: int, pessoa: Pessoa = Depends(usuario_logado),
                             "Só quem é responsável pela demanda (ou o administrador) pode excluir.")
     sessao.delete(d)
     sessao.commit()
- 
- 
+
+
 # ---------- equipe ----------
- 
+
 @app.get("/api/pessoas", response_model=list[PessoaSaida])
 def listar_pessoas(_: Pessoa = Depends(usuario_logado), sessao: Session = Depends(obter_sessao)):
     return sessao.scalars(select(Pessoa).order_by(Pessoa.ordem, Pessoa.nome)).all()
- 
- 
+
+
 @app.post("/api/pessoas", response_model=PessoaSaida, status_code=201)
 def criar_pessoa(dados: PessoaEntrada, _: Pessoa = Depends(somente_admin),
                  sessao: Session = Depends(obter_sessao)):
@@ -292,8 +292,8 @@ def criar_pessoa(dados: PessoaEntrada, _: Pessoa = Depends(somente_admin),
     sessao.add(p)
     sessao.commit()
     return p
- 
- 
+
+
 @app.patch("/api/pessoas/{pessoa_id}", response_model=PessoaSaida)
 def alterar_pessoa(pessoa_id: int, dados: PessoaAlteracao, admin: Pessoa = Depends(somente_admin),
                    sessao: Session = Depends(obter_sessao)):
@@ -309,8 +309,8 @@ def alterar_pessoa(pessoa_id: int, dados: PessoaAlteracao, admin: Pessoa = Depen
         setattr(p, campo, valor)
     sessao.commit()
     return p
- 
- 
+
+
 @app.post("/api/minha-senha")
 def trocar_minha_senha(dados: TrocaSenha, pessoa: Pessoa = Depends(usuario_logado),
                        sessao: Session = Depends(obter_sessao)):
@@ -319,10 +319,10 @@ def trocar_minha_senha(dados: TrocaSenha, pessoa: Pessoa = Depends(usuario_logad
     pessoa.senha_hash = gerar_hash(dados.senha_nova)
     sessao.commit()
     return {"ok": True}
- 
- 
+
+
 # ---------- novos clientes do mês ----------
- 
+
 @app.get("/api/novos-clientes", response_model=NovosClientesDoMes)
 def listar_novos_clientes(request: Request, mes: str | None = Query(None, pattern=MES),
                           chave: str | None = None, sessao: Session = Depends(obter_sessao)):
@@ -334,15 +334,15 @@ def listar_novos_clientes(request: Request, mes: str | None = Query(None, patter
         select(NovoCliente).where(NovoCliente.mes == mes).order_by(NovoCliente.criado_em, NovoCliente.id)
     ).all()
     return NovosClientesDoMes(mes=mes, clientes=clientes)
- 
- 
+
+
 def _buscar_novo_cliente(sessao: Session, cliente_id: int) -> NovoCliente:
     c = sessao.get(NovoCliente, cliente_id)
     if c is None:
         raise HTTPException(404, "Cliente não encontrado.")
     return c
- 
- 
+
+
 @app.post("/api/novos-clientes", response_model=NovoClienteSaida, status_code=201)
 def criar_novo_cliente(dados: NovoClienteEntrada, pessoa: Pessoa = Depends(usuario_logado),
                        sessao: Session = Depends(obter_sessao)):
@@ -351,8 +351,8 @@ def criar_novo_cliente(dados: NovoClienteEntrada, pessoa: Pessoa = Depends(usuar
     sessao.add(c)
     sessao.commit()
     return c
- 
- 
+
+
 @app.patch("/api/novos-clientes/{cliente_id}", response_model=NovoClienteSaida)
 def alterar_novo_cliente(cliente_id: int, dados: NovoClienteAlteracao,
                          _: Pessoa = Depends(usuario_logado),
@@ -363,15 +363,15 @@ def alterar_novo_cliente(cliente_id: int, dados: NovoClienteAlteracao,
             setattr(c, campo, valor.strip())
     sessao.commit()
     return c
- 
- 
+
+
 @app.delete("/api/novos-clientes/{cliente_id}", status_code=204)
 def apagar_novo_cliente(cliente_id: int, _: Pessoa = Depends(usuario_logado),
                         sessao: Session = Depends(obter_sessao)):
     sessao.delete(_buscar_novo_cliente(sessao, cliente_id))
     sessao.commit()
- 
- 
+
+
 # ---------- chat da equipe ----------
 
 DIAS_DO_CHAT = 90  # mensagens mais velhas que isso são apagadas sozinhas
@@ -381,18 +381,18 @@ def apagar_mensagens_antigas(sessao: Session) -> None:
     """Apaga as mensagens com mais de 90 dias, para o banco gratuito não encher."""
     limite = agora() - timedelta(days=DIAS_DO_CHAT)
     sessao.execute(delete(Mensagem).where(Mensagem.criado_em < limite))
- 
+
 def para_mensagem_saida(m: Mensagem) -> MensagemSaida:
     """Junta a mensagem com o nome e a cor de quem escreveu."""
     return MensagemSaida(id=m.id, autor_id=m.autor_id, autor_nome=m.autor.nome,
                          autor_cor=m.autor.cor, texto=m.texto, criado_em=m.criado_em)
- 
- 
+
+
 @app.get("/api/chat", response_model=list[MensagemSaida])
 def ver_chat(request: Request, depois: int = 0, limite: int = Query(50, ge=1, le=500),
              chave: str | None = None, sessao: Session = Depends(obter_sessao)):
     """Mensagens do chat. A TV lê com a chave; o computador, com login.
- 
+
     `depois` = número da última mensagem que a tela já tem; volta só as mais novas.
     """
     if not chave_tv_valida(chave):
@@ -401,22 +401,22 @@ def ver_chat(request: Request, depois: int = 0, limite: int = Query(50, ge=1, le
     consulta = consulta.order_by(Mensagem.id.desc()).limit(limite)
     mensagens = sessao.scalars(consulta).all()
     return [para_mensagem_saida(m) for m in reversed(mensagens)]
- 
- 
+
+
 @app.post("/api/chat", response_model=MensagemSaida, status_code=201)
 def enviar_mensagem(dados: MensagemEntrada, pessoa: Pessoa = Depends(usuario_logado),
                     sessao: Session = Depends(obter_sessao)):
     texto = dados.texto.strip()
     if not texto:
         raise HTTPException(422, "Escreva alguma coisa antes de enviar.")
-        
+
     apagar_mensagens_antigas(sessao)
     m = Mensagem(autor_id=pessoa.id, texto=texto)
     sessao.add(m)
     sessao.commit()
     return para_mensagem_saida(m)
- 
- 
+
+
 @app.delete("/api/chat/{mensagem_id}", status_code=204)
 def apagar_mensagem(mensagem_id: int, pessoa: Pessoa = Depends(usuario_logado),
                     sessao: Session = Depends(obter_sessao)):
