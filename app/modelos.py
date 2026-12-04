@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 from enum import StrEnum
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .banco import Base
@@ -92,3 +92,19 @@ class Mensagem(Base):
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=agora, index=True)
 
     autor: Mapped[Pessoa] = relationship()
+    reacoes: Mapped[list[Reacao]] = relationship(cascade="all, delete-orphan")
+
+
+EMOJIS_REACAO = ["✅", "❌", "👀"]  # as reações que a tela oferece
+
+
+class Reacao(Base):
+    """Reação de uma pessoa a uma mensagem do chat (ex.: 👍). Cada pessoa reage uma vez com cada emoji."""
+
+    __tablename__ = "reacoes"
+    __table_args__ = (UniqueConstraint("mensagem_id", "pessoa_id", "emoji"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    mensagem_id: Mapped[int] = mapped_column(ForeignKey("mensagens.id"), index=True)
+    pessoa_id: Mapped[int] = mapped_column(ForeignKey("pessoas.id"))
+    emoji: Mapped[str] = mapped_column(String(16))

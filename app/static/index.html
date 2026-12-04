@@ -7,7 +7,7 @@
 <link rel="icon" href="/static/icone.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/estilo.css?v=3">
+<link rel="stylesheet" href="/static/estilo.css?v=4">
 <style>
   header { padding: 10px 16px; background: var(--cabecalho); color: var(--cabecalho-texto); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
   .marca { display: flex; align-items: center; gap: 12px; flex: 1 1 260px; min-width: 0; }
@@ -257,7 +257,7 @@
 
 <div id="aviso" hidden></div>
 
-<script src="/static/comum.js?v=3"></script>
+<script src="/static/comum.js?v=4"></script>
 <script>
 const estado = { eu: null, painel: null, pessoas: [], editando: null, editandoPessoa: null,
                  novos: { mes: "", clientes: [] }, editandoCliente: null };
@@ -604,8 +604,28 @@ function horaDaMensagem(m) {
   return d.toDateString() === new Date().toDateString() ? hora : d.toLocaleDateString("pt-BR") + " " + hora;
 }
 
-function desenharChat() {
+// Reações: as mesmas do servidor (EMOJIS_REACAO). Clicar liga/desliga a sua.
+const EMOJIS = ["✅", "❌", "👀"];
+
+function nomeDaPessoa(id) {
+  const p = estado.pessoas.find(p => p.id === id);
+  return p ? p.nome : "?";
+}
+
+function reacoesDaMensagem(m) {
+  return '<div class="msg-reacoes">' + EMOJIS.map(e => {
+    const quem = (m.reacoes || {})[e] || [];
+    const minha = quem.includes(estado.eu.id);
+    const titulo = quem.length ? quem.map(nomeDaPessoa).join(", ") : "Reagir com " + e;
+    return `<button class="reacao${minha ? " minha" : ""}${quem.length ? " tem" : ""}" data-id="${m.id}"
+      data-emoji="${e}" title="${esc(titulo)}">${e}${quem.length ? " " + quem.length : ""}</button>`;
+  }).join("") + "</div>";
+}
+
+function desenharChat(irParaOFim = false) {
   const caixa = $("chat-mensagens");
+  // Só desce até o fim se a pessoa já estava lá embaixo (não atrapalha quem está lendo mensagens antigas)
+  const estavaNoFim = caixa.scrollHeight - caixa.scrollTop - caixa.clientHeight < 60;
   if (!chat.mensagens.length) {
     caixa.innerHTML = '<p class="suave">Nenhuma mensagem ainda. Escreva a primeira!</p>';
     return;
@@ -617,9 +637,10 @@ function desenharChat() {
       <div class="msg-topo"><b>${esc(m.autor_nome)}</b> <span class="suave">${horaDaMensagem(m)}</span>
         ${podeApagar ? `<button class="msg-apagar" data-id="${m.id}" title="Apagar mensagem">×</button>` : ""}</div>
       <div class="msg-texto">${esc(m.texto)}</div>
+      ${reacoesDaMensagem(m)}
     </div>`;
   }).join("");
-  caixa.scrollTop = caixa.scrollHeight;  // desce até a mensagem mais nova
+  if (irParaOFim || estavaNoFim) caixa.scrollTop = caixa.scrollHeight;  // desce até a mensagem mais nova
 }
 
 function mostrarContador() {
@@ -629,6 +650,15 @@ function mostrarContador() {
 }
 
 async function buscarMensagens() {
+  if (!$("aba-chat").hidden) {
+    // Com a aba Chat aberta, busca as últimas de novo para pegar também as reações novas
+    const todas = await api("/api/chat?limite=200");
+    const mudou = JSON.stringify(todas) !== JSON.stringify(chat.mensagens);
+    chat.mensagens = todas;
+    if (todas.length) chat.ultimoId = todas[todas.length - 1].id;
+    if (mudou) desenharChat();
+    return;
+  }
   const novas = await api("/api/chat?depois=" + chat.ultimoId + (chat.ultimoId ? "" : "&limite=200"));
   if (!novas.length) return;
   const primeiraVez = chat.ultimoId === 0;
@@ -644,7 +674,7 @@ async function buscarMensagens() {
 async function abrirChat() {
   chat.novas = 0; mostrarContador();
   await buscarMensagens();
-  desenharChat();
+  desenharChat(true);
   $("form-chat").texto.focus();
 }
 
@@ -660,6 +690,15 @@ $("form-chat").addEventListener("submit", async e => {
 });
 
 $("chat-mensagens").addEventListener("click", async e => {
+  const reacao = e.target.closest(".reacao");
+  if (reacao) {
+    try {
+      const m = await api(`/api/chat/${reacao.dataset.id}/reacoes`, { method: "POST", body: { emoji: reacao.dataset.emoji } });
+      chat.mensagens = chat.mensagens.map(x => x.id === m.id ? m : x);
+      desenharChat();
+    } catch (erro) { avisar(erro.message); }
+    return;
+  }
   const botao = e.target.closest(".msg-apagar");
   if (!botao) return;
   try {

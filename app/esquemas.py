@@ -161,3 +161,10 @@ class MensagemSaida(BaseModel):
     autor_cor: str
     texto: str
     criado_em: datetime
+    reacoes: dict[str, list[int]] = {}  # emoji -> números de quem reagiu
+
+
+class ReacaoEntrada(BaseModel):
+    """O emoji clicado. Se a pessoa já tinha reagido com ele, a reação sai (liga/desliga)."""
+
+    emoji: str = Field(min_length=1, max_length=16)
