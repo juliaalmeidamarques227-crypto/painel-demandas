@@ -60,3 +60,36 @@ def test_mensagens_com_mais_de_90_dias_somem(admin):
         sessao.commit()
     admin.post("/api/chat", json={"texto": "nova"})  # enviar dispara a limpeza
     assert [m["texto"] for m in admin.get("/api/chat").json()] == ["recente", "nova"]
+
+
+def test_reagir_liga_e_desliga(cliente, equipe):
+    m = cliente.post("/api/chat", json={"texto": "Guias enviadas"}).json()
+    r = cliente.post(f"/api/chat/{m['id']}/reacoes", json={"emoji": "✅"})
+    assert r.status_code == 200, r.text
+    assert r.json()["reacoes"] == {"✅": [equipe["rodrigo"]]}
+    cliente.post("/api/logout")
+    entrar(cliente, "ana", "senha-ana")
+    cliente.post(f"/api/chat/{m['id']}/reacoes", json={"emoji": "✅"})
+    assert cliente.get("/api/chat").json()[0]["reacoes"] == {"✅": [equipe["rodrigo"], equipe["ana"]]}
+    # clicar de novo tira a reação da Ana
+    r = cliente.post(f"/api/chat/{m['id']}/reacoes", json={"emoji": "✅"})
+    assert r.json()["reacoes"] == {"✅": [equipe["rodrigo"]]}
+
+
+def test_so_reacoes_permitidas(admin):
+    m = admin.post("/api/chat", json={"texto": "oi"}).json()
+    assert admin.post(f"/api/chat/{m['id']}/reacoes", json={"emoji": "💩"}).status_code == 422
+
+
+def test_apagar_mensagem_leva_as_reacoes_junto(admin):
+    m = admin.post("/api/chat", json={"texto": "oi"}).json()
+    admin.post(f"/api/chat/{m['id']}/reacoes", json={"emoji": "👀"})
+    assert admin.delete(f"/api/chat/{m['id']}").status_code == 204
+    from app.modelos import Reacao
+    with banco.FabricaSessao() as sessao:
+        assert sessao.query(Reacao).count() == 0
+
+
+def test_paginas_nao_ficam_guardadas_no_navegador(cliente):
+    assert cliente.get("/").headers["cache-control"] == "no-cache"
+    assert cliente.get("/tv?chave=chave-da-tv").headers["cache-control"] == "no-cache"

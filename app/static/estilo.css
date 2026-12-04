@@ -66,6 +66,10 @@ label.check input { width: auto; }
 .msg-texto { white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg-apagar { margin-left: auto; background: none; border: 0; color: var(--suave); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 2px; }
 .msg-apagar:hover { color: var(--erro); }
+.msg-reacoes { display: flex; gap: 4px; margin-top: 4px; }
+.reacao { border: 1px solid var(--borda); background: var(--cartao); border-radius: 999px; padding: 0 7px; font-size: 12px; line-height: 20px; cursor: pointer; opacity: .35; }
+.msg:hover .reacao, .reacao.tem { opacity: 1; }
+.reacao.minha { border-color: var(--hr-laranja); background: color-mix(in srgb, var(--hr-laranja) 18%, var(--cartao)); font-weight: 600; }
 .chat-envio { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--borda); }
 
 /* ---------- cantinho "ao vivo" do chat (Quadro e TV) ---------- */
