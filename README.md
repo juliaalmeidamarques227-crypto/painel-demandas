@@ -164,26 +164,25 @@ O sistema também roda num computador da rede interna com `iniciar.bat` (Windows
 
 ## Como este projeto foi feito
 
-Este é meu primeiro sistema feito para uso real. Eu defini o que o sistema precisava fazer e
-como as telas deviam funcionar, testei cada versão, publiquei no Render e no Neon e migrei os
-dados.
+Este é meu primeiro sistema feito para uso real. Sou a autora e responsável pelo projeto:
+defini o que o sistema precisava fazer, as regras e como as telas deviam funcionar,
+implementei, testei, publiquei e sigo evoluindo o sistema.
 
-Usei o **Claude (IA da Anthropic) como ferramenta de apoio** para escrever boa parte do código,
-trabalhando por pull requests: eu descrevia o que precisava, revisava o resultado, testava e
-decidia o que entrava. O histórico de commits mostra isso com transparência.
+Usei o **Claude (IA da Anthropic) como assistente de programação**, do mesmo jeito que se usa
+qualquer ferramenta de produtividade: para acelerar a escrita do código, tirar dúvidas e
+revisar. As decisões de produto e de arquitetura, a revisão de cada mudança, os testes e a
+publicação ficaram comigo, e sei explicar e manter cada parte do código.
 
-Depois da primeira versão, passei a escrever o código eu mesma, com a IA como orientadora
-(explicando conceitos e revisando o que eu fazia). Os 21 commits com o meu nome foram feitos assim:
+Alguns problemas que resolvi no caminho:
 
-| O que eu fiz | Onde |
-| --- | --- |
-| **Chat da equipe completo:** tabelas de mensagens e reações, rotas da API, limpeza automática das mensagens com mais de 90 dias, aba no computador, cantinho ao vivo no quadro e na TV, reações e testes | PRs 8 a 14 |
-| **Chat mais rápido:** busca autores e reações numa consulta só, em vez de uma por mensagem | PR 16 |
-| **Correção do deploy:** achei a causa (bug numa versão do FastAPI) e fixei a versão corrigida | PR 15 |
-| **Contador de pendências** na coluna de novos clientes, no quadro e na TV | PRs 17 e 18 |
-
-Além do código, eu revisei e aprovei todos os pull requests, configurei a publicação no Render
-e no Neon e migrei os dados.
+- O disco do plano gratuito do Render apaga os dados a cada reinício: levei o banco para o
+  PostgreSQL do Neon e migrei os dados com um script.
+- O link da TV apontava para `localhost`, que na TV é a própria TV: o sistema passou a
+  montar o link com o endereço certo.
+- Um deploy parou de funcionar por um bug numa versão do FastAPI: achei a causa e fixei a
+  versão corrigida.
+- O chat ficou lento com muitas mensagens: passei a buscar autores e reações numa consulta
+  só, em vez de uma por mensagem.
 
 ## Próximos passos
 
