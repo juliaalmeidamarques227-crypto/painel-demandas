@@ -131,7 +131,7 @@ function desenhar(painel) {
   // guarda onde cada coluna estava rolando, para a atualização não voltar ao topo
   const rolagem = {};
   quadro.querySelectorAll(".lista").forEach(l => rolagem[l.dataset.pessoa] = l.scrollTop);
-  const extra = colunaNovosClientes();
+  const extra = colunaNovosClientes(colunas);
   quadro.style.gridTemplateColumns = `repeat(${Math.max(colunas.length + (extra ? 1 : 0), 1)}, minmax(0, 1fr))`;
   quadro.innerHTML = colunas.map(c => {
     const p = c.pessoa;
@@ -157,6 +157,36 @@ function desenhar(painel) {
   document.getElementById("total-abertas").textContent = soma("abertas");
   document.getElementById("total-atrasadas").textContent = soma("atrasadas");
   document.getElementById("total-feitas").textContent = soma("feitas_hoje");
+  // Conta as demandas em aberto de um novo cliente (mesmo nome no campo "Cliente")
+function pendenciasDoCliente(nome, colunas) {
+  const alvo = nome.trim().toLowerCase();
+  return colunas.flatMap(c => c.demandas)
+    .filter(d => d.status !== "feito" && (d.cliente || "").trim().toLowerCase() === alvo).length;
+}
+
+// Coluna extra, no fim do quadro, com as empresas que viraram clientes neste mês.
+// Fica sempre visível, mesmo antes de cadastrarem a primeira empresa do mês.
+function colunaNovosClientes(colunas) {
+  const lista = novos.clientes;
+  const total = lista.reduce((t, c) => t + pendenciasDoCliente(c.nome, colunas), 0);
+  const cartoes = lista.map(c => `
+    <div class="cartao-cliente">
+      <div class="titulo">${esc(c.nome)}</div>
+      ${c.detalhe ? `<div class="detalhe">${esc(c.detalhe)}</div>` : ""}
+      ${pendenciasDoCliente(c.nome, colunas) ? `<div class="detalhe">⏳ ${pendenciasDoCliente(c.nome, colunas)} em aberto</div>` : ""}
+    </div>`).join("");
+  const mes = nomeDoMes(novos.mes);
+  return `
+    <section class="coluna clientes">
+      <div class="coluna-topo">
+        <div class="avatar">★</div>
+        <div><div class="nome">Novos clientes</div><div class="setor">${esc(mes[0].toUpperCase() + mes.slice(1))} · ${lista.length} ${lista.length === 1 ? "empresa" : "empresas"}</div></div>
+        <div class="contagem"><b>${total}</b>em aberto</div>
+      </div>
+      <div class="boas-vindas">Sejam bem-vindos! 🎉</div>
+      <div class="lista" data-pessoa="clientes">${cartoes || '<div class="vazio">Os novos clientes do mês aparecem aqui.</div>'}</div>
+    </section>`;
+}
 }
 
 async function atualizar() {
