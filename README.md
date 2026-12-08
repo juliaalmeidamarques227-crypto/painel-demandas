@@ -162,27 +162,18 @@ O sistema também roda num computador da rede interna com `iniciar.bat` (Windows
 | JavaScript puro, sem framework | Nada para compilar; abre em qualquer TV | React, Vue |
 | Testes com banco em memória | Cada regra vira um teste rápido e isolado | testar só clicando no navegador |
 
-## Como este projeto foi feito
+## Desafios resolvidos
 
-Este é meu primeiro sistema feito para uso real. Sou a autora e responsável pelo projeto:
-defini o que o sistema precisava fazer, as regras e como as telas deviam funcionar,
-implementei, testei, publiquei e sigo evoluindo o sistema.
-
-Usei o **Claude (IA da Anthropic) como assistente de programação**, do mesmo jeito que se usa
-qualquer ferramenta de produtividade: para acelerar a escrita do código, tirar dúvidas e
-revisar. As decisões de produto e de arquitetura, a revisão de cada mudança, os testes e a
-publicação ficaram comigo, e sei explicar e manter cada parte do código.
-
-Alguns problemas que resolvi no caminho:
-
-- O disco do plano gratuito do Render apaga os dados a cada reinício: levei o banco para o
-  PostgreSQL do Neon e migrei os dados com um script.
-- O link da TV apontava para `localhost`, que na TV é a própria TV: o sistema passou a
-  montar o link com o endereço certo.
-- Um deploy parou de funcionar por um bug numa versão do FastAPI: achei a causa e fixei a
+- **Dados apagados na hospedagem gratuita:** o disco do Render é zerado a cada reinício. Levei
+  o banco para o PostgreSQL do Neon e migrei os dados existentes com um script.
+- **Link da TV apontando para `localhost`:** na TV, `localhost` é a própria TV. O sistema passou
+  a montar o link com o endereço correto da rede ou o endereço público.
+- **Deploy quebrado por uma dependência:** identifiquei um bug numa versão do FastAPI e fixei a
   versão corrigida.
-- O chat ficou lento com muitas mensagens: passei a buscar autores e reações numa consulta
-  só, em vez de uma por mensagem.
+- **Chat lento com muitas mensagens:** troquei uma consulta por mensagem por uma consulta só,
+  buscando autores e reações de uma vez.
+- **"Hoje" no fuso certo:** o servidor roda em UTC; as regras de prazo usam o horário de
+  São Paulo para uma demanda não aparecer atrasada antes da hora.
 
 ## Próximos passos
 
@@ -193,5 +184,7 @@ Alguns problemas que resolvi no caminho:
 
 ## Autora
 
-**Julia Marques**, formada em Análise e Desenvolvimento de Sistemas.
+**Julia Marques**, formada em Análise e Desenvolvimento de Sistemas. Projeto, desenvolvimento,
+testes e publicação por mim, com apoio do Claude (IA) como assistente de programação.
+
 [LinkedIn](https://www.linkedin.com/in/SEU-PERFIL) · [GitHub](https://github.com/juliaalmeidamarques227-crypto)
