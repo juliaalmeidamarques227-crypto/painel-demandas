@@ -173,11 +173,17 @@ trabalhando por pull requests: eu descrevia o que precisava, revisava o resultad
 decidia o que entrava. O histórico de commits mostra isso com transparência.
 
 Depois da primeira versão, passei a escrever o código eu mesma, com a IA como orientadora
-(explicando conceitos e revisando o que eu fazia). O **chat da equipe** inteiro foi feito
-assim, em mais de 20 commits meus: tabela e reações no banco, rotas da API, limpeza
-automática das mensagens antigas, telas no computador e na TV e os testes. Também resolvi
-um erro de deploy causado por uma versão do FastAPI e fiz o contador de pendências da
-coluna de novos clientes.
+(explicando conceitos e revisando o que eu fazia). Os 21 commits com o meu nome foram feitos assim:
+
+| O que eu fiz | Onde |
+| --- | --- |
+| **Chat da equipe completo:** tabelas de mensagens e reações, rotas da API, limpeza automática das mensagens com mais de 90 dias, aba no computador, cantinho ao vivo no quadro e na TV, reações e testes | PRs 8 a 14 |
+| **Chat mais rápido:** busca autores e reações numa consulta só, em vez de uma por mensagem | PR 16 |
+| **Correção do deploy:** achei a causa (bug numa versão do FastAPI) e fixei a versão corrigida | PR 15 |
+| **Contador de pendências** na coluna de novos clientes, no quadro e na TV | PRs 17 e 18 |
+
+Além do código, eu revisei e aprovei todos os pull requests, configurei a publicação no Render
+e no Neon e migrei os dados.
 
 ## Próximos passos
 
