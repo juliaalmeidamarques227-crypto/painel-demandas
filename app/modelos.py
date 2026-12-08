@@ -77,6 +77,7 @@ class NovoCliente(Base):
     nome: Mapped[str] = mapped_column(String(100))
     mes: Mapped[str] = mapped_column(String(7), index=True)  # "2026-12"
     detalhe: Mapped[str] = mapped_column(String(80), default="")  # ex.: "Abertura de empresa"
+    pendente: Mapped[bool] = mapped_column(Boolean, default=False)  # a equipe marca quando falta algo
     criado_por: Mapped[str] = mapped_column(String(60), default="")
     criado_em: Mapped[datetime] = mapped_column(DateTime, default=agora)
 

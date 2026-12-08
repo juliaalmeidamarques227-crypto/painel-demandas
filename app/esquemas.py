@@ -122,12 +122,14 @@ class NovoClienteEntrada(BaseModel):
     nome: str = Field(min_length=1, max_length=100)
     mes: str = Field(pattern=MES)
     detalhe: str = Field("", max_length=80)
+    pendente: bool = False
 
 
 class NovoClienteAlteracao(BaseModel):
     nome: str | None = Field(None, min_length=1, max_length=100)
     mes: str | None = Field(None, pattern=MES)
     detalhe: str | None = Field(None, max_length=80)
+    pendente: bool | None = None
 
 
 class NovoClienteSaida(BaseModel):
@@ -137,6 +139,7 @@ class NovoClienteSaida(BaseModel):
     nome: str
     mes: str
     detalhe: str
+    pendente: bool
     criado_por: str
     criado_em: datetime
 
