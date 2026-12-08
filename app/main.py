@@ -15,25 +15,27 @@ import logging
 import os
 import secrets
 import socket
+from datetime import timedelta
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session, selectinload
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import banco
 from .config import carregar_env
 from .banco import obter_sessao
 from .esquemas import (
-    MES, DemandaAlteracao, DemandaEntrada, DemandaSaida, Login, NovoClienteAlteracao,
-    NovoClienteEntrada, NovoClienteSaida, NovosClientesDoMes, Painel,
+    MES, DemandaAlteracao, DemandaEntrada, DemandaSaida, Login, MensagemEntrada,
+    MensagemSaida, NovoClienteAlteracao, ReacaoEntrada, NovoClienteEntrada, NovoClienteSaida,
+    NovosClientesDoMes, Painel,
     PessoaAlteracao, PessoaEntrada, PessoaSaida, TrocaSenha,
 )
-from .modelos import Demanda, NovoCliente, Pessoa, Status, agora
+from .modelos import EMOJIS_REACAO, Demanda, Mensagem, NovoCliente, Pessoa, Reacao, Status, agora
 from .painel import hoje_local, montar_painel, para_saida
 from .seguranca import conferir_senha, gerar_hash
 
@@ -104,16 +106,21 @@ def chave_tv_valida(chave: str | None) -> bool:
 
 # ---------- páginas ----------
 
+# As páginas sempre conferem com o servidor se há versão nova (senão o navegador e a TV
+# continuam mostrando a versão antiga guardada na memória depois de uma atualização)
+SEM_CACHE = {"Cache-Control": "no-cache"}
+
+
 @app.get("/", include_in_schema=False)
 def tela_gestao():
-    return FileResponse(ESTATICOS / "index.html")
+    return FileResponse(ESTATICOS / "index.html", headers=SEM_CACHE)
 
 
 @app.get("/tv", include_in_schema=False)
 def tela_tv(request: Request, chave: str | None = None):
     if not chave_tv_valida(chave) and not request.session.get("pessoa_id"):
         return RedirectResponse("/")
-    return FileResponse(ESTATICOS / "tv.html")
+    return FileResponse(ESTATICOS / "tv.html", headers=SEM_CACHE)
 
 
 @app.get("/saude", include_in_schema=False)
@@ -345,7 +352,7 @@ def _buscar_novo_cliente(sessao: Session, cliente_id: int) -> NovoCliente:
 def criar_novo_cliente(dados: NovoClienteEntrada, pessoa: Pessoa = Depends(usuario_logado),
                        sessao: Session = Depends(obter_sessao)):
     c = NovoCliente(nome=dados.nome.strip(), mes=dados.mes, detalhe=dados.detalhe.strip(),
-                    criado_por=pessoa.nome)
+                    pendente=dados.pendente, criado_por=pessoa.nome)
     sessao.add(c)
     sessao.commit()
     return c
@@ -358,7 +365,7 @@ def alterar_novo_cliente(cliente_id: int, dados: NovoClienteAlteracao,
     c = _buscar_novo_cliente(sessao, cliente_id)
     for campo, valor in dados.model_dump(exclude_unset=True).items():
         if valor is not None:
-            setattr(c, campo, valor.strip())
+            setattr(c, campo, valor.strip() if isinstance(valor, str) else valor)
     sessao.commit()
     return c
 
@@ -368,3 +375,90 @@ def apagar_novo_cliente(cliente_id: int, _: Pessoa = Depends(usuario_logado),
                         sessao: Session = Depends(obter_sessao)):
     sessao.delete(_buscar_novo_cliente(sessao, cliente_id))
     sessao.commit()
+
+
+# ---------- chat da equipe ----------
+
+DIAS_DO_CHAT = 90  # mensagens mais velhas que isso são apagadas sozinhas
+
+
+def apagar_mensagens_antigas(sessao: Session) -> None:
+    """Apaga as mensagens com mais de 90 dias, para o banco gratuito não encher."""
+    limite = agora() - timedelta(days=DIAS_DO_CHAT)
+    antigas = select(Mensagem.id).where(Mensagem.criado_em < limite)
+    sessao.execute(delete(Reacao).where(Reacao.mensagem_id.in_(antigas)))  # as reações saem junto
+    sessao.execute(delete(Mensagem).where(Mensagem.criado_em < limite))
+
+def para_mensagem_saida(m: Mensagem) -> MensagemSaida:
+    """Junta a mensagem com o nome e a cor de quem escreveu."""
+    reacoes: dict[str, list[int]] = {}
+    for r in m.reacoes:
+        reacoes.setdefault(r.emoji, []).append(r.pessoa_id)
+    return MensagemSaida(id=m.id, autor_id=m.autor_id, autor_nome=m.autor.nome,
+                         autor_cor=m.autor.cor, texto=m.texto, criado_em=m.criado_em,
+                         reacoes=reacoes)
+
+
+@app.get("/api/chat", response_model=list[MensagemSaida])
+def ver_chat(request: Request, depois: int = 0, limite: int = Query(50, ge=1, le=500),
+             chave: str | None = None, sessao: Session = Depends(obter_sessao)):
+    """Mensagens do chat. A TV lê com a chave; o computador, com login.
+
+    `depois` = número da última mensagem que a tela já tem; volta só as mais novas.
+    """
+    if not chave_tv_valida(chave):
+        usuario_logado(request, sessao)
+    # selectinload busca autores e reações de todas as mensagens de uma vez (2 consultas),
+    # em vez de uma consulta por mensagem: o banco fica em outro país, e cada ida e volta demora
+    consulta = select(Mensagem).where(Mensagem.id > depois).options(
+        selectinload(Mensagem.autor), selectinload(Mensagem.reacoes))
+    consulta = consulta.order_by(Mensagem.id.desc()).limit(limite)
+    mensagens = sessao.scalars(consulta).all()
+    return [para_mensagem_saida(m) for m in reversed(mensagens)]
+
+
+@app.post("/api/chat", response_model=MensagemSaida, status_code=201)
+def enviar_mensagem(dados: MensagemEntrada, pessoa: Pessoa = Depends(usuario_logado),
+                    sessao: Session = Depends(obter_sessao)):
+    texto = dados.texto.strip()
+    if not texto:
+        raise HTTPException(422, "Escreva alguma coisa antes de enviar.")
+
+    apagar_mensagens_antigas(sessao)
+    m = Mensagem(autor_id=pessoa.id, texto=texto)
+    sessao.add(m)
+    sessao.commit()
+    return para_mensagem_saida(m)
+
+
+@app.delete("/api/chat/{mensagem_id}", status_code=204)
+def apagar_mensagem(mensagem_id: int, pessoa: Pessoa = Depends(usuario_logado),
+                    sessao: Session = Depends(obter_sessao)):
+    """Só quem escreveu (ou o administrador) apaga a mensagem."""
+    m = sessao.get(Mensagem, mensagem_id)
+    if m is None:
+        raise HTTPException(404, "Mensagem não encontrada.")
+    if not pessoa.admin and m.autor_id != pessoa.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN,
+                            "Só quem escreveu (ou o administrador) pode apagar a mensagem.")
+    sessao.delete(m)
+    sessao.commit()
+
+
+@app.post("/api/chat/{mensagem_id}/reacoes", response_model=MensagemSaida)
+def reagir(mensagem_id: int, dados: ReacaoEntrada, pessoa: Pessoa = Depends(usuario_logado),
+           sessao: Session = Depends(obter_sessao)):
+    """Liga ou desliga a reação da pessoa logada naquela mensagem."""
+    if dados.emoji not in EMOJIS_REACAO:
+        raise HTTPException(422, "Reação não permitida.")
+    m = sessao.get(Mensagem, mensagem_id)
+    if m is None:
+        raise HTTPException(404, "Mensagem não encontrada.")
+    ja_tinha = next((r for r in m.reacoes if r.pessoa_id == pessoa.id and r.emoji == dados.emoji), None)
+    if ja_tinha:
+        m.reacoes.remove(ja_tinha)
+    else:
+        m.reacoes.append(Reacao(pessoa_id=pessoa.id, emoji=dados.emoji))
+    sessao.commit()
+    sessao.refresh(m)
+    return para_mensagem_saida(m)

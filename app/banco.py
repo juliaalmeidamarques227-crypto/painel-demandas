@@ -12,7 +12,7 @@ import os
 from collections.abc import Iterator
 from pathlib import Path
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -52,7 +52,17 @@ def iniciar(url: str | None = None) -> Engine:
     motor = criar_motor(url)
     FabricaSessao.configure(bind=motor)
     Base.metadata.create_all(motor)
+    adicionar_colunas_novas(motor)
     return motor
+
+
+def adicionar_colunas_novas(motor: Engine) -> None:
+    """O create_all só cria tabelas que não existem; ele não adiciona colunas novas
+    numa tabela que já está no banco (como no Neon). Aqui a gente adiciona na mão."""
+    colunas = {c["name"] for c in inspect(motor).get_columns("novos_clientes")}
+    if "pendente" not in colunas:
+        with motor.begin() as conexao:
+            conexao.execute(text("ALTER TABLE novos_clientes ADD COLUMN pendente BOOLEAN NOT NULL DEFAULT FALSE"))
 
 
 def obter_sessao() -> Iterator[Session]:

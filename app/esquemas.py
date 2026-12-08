@@ -122,12 +122,14 @@ class NovoClienteEntrada(BaseModel):
     nome: str = Field(min_length=1, max_length=100)
     mes: str = Field(pattern=MES)
     detalhe: str = Field("", max_length=80)
+    pendente: bool = False
 
 
 class NovoClienteAlteracao(BaseModel):
     nome: str | None = Field(None, min_length=1, max_length=100)
     mes: str | None = Field(None, pattern=MES)
     detalhe: str | None = Field(None, max_length=80)
+    pendente: bool | None = None
 
 
 class NovoClienteSaida(BaseModel):
@@ -137,6 +139,7 @@ class NovoClienteSaida(BaseModel):
     nome: str
     mes: str
     detalhe: str
+    pendente: bool
     criado_por: str
     criado_em: datetime
 
@@ -144,3 +147,27 @@ class NovoClienteSaida(BaseModel):
 class NovosClientesDoMes(BaseModel):
     mes: str
     clientes: list[NovoClienteSaida]
+
+
+class MensagemEntrada(BaseModel):
+    """O que chega quando alguém envia uma mensagem no chat."""
+
+    texto: str = Field(min_length=1, max_length=1000)
+
+
+class MensagemSaida(BaseModel):
+    """O que o sistema devolve para mostrar uma mensagem na tela ou na TV."""
+
+    id: int
+    autor_id: int
+    autor_nome: str
+    autor_cor: str
+    texto: str
+    criado_em: datetime
+    reacoes: dict[str, list[int]] = {}  # emoji -> números de quem reagiu
+
+
+class ReacaoEntrada(BaseModel):
+    """O emoji clicado. Se a pessoa já tinha reagido com ele, a reação sai (liga/desliga)."""
+
+    emoji: str = Field(min_length=1, max_length=16)

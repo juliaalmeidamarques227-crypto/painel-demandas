@@ -7,7 +7,7 @@
 <link rel="icon" href="/static/icone.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/estilo.css">
+<link rel="stylesheet" href="/static/estilo.css?v=4">
 <style>
   /* A TV usa sempre o tema escuro: cansa menos a vista e destaca as cores. */
   :root {
@@ -54,10 +54,17 @@
   .cartao-cliente { background: var(--cartao); border-radius: .5em; padding: .55em .7em; border-left: 5px solid var(--hr-laranja); }
   .cartao-cliente .titulo { font-weight: 700; font-size: 1.1em; line-height: 1.25; }
   .cartao-cliente .detalhe { color: var(--suave); font-size: .85em; }
+  .cartao-cliente .pendente { color: var(--hr-laranja); font-size: .85em; font-weight: 700; margin-top: .15em; }
   /* Botão para voltar ao sistema: só aparece para quem abriu a TV logado (pelo botão "Modo TV").
      Na TV fixa (link com chave) não aparece. */
   .voltar[hidden] { display: none; }
   .voltar { background: var(--hr-laranja); color: var(--hr-petroleo-escuro); font-weight: 700; text-decoration: none; border-radius: .5em; padding: .45em .9em; font-size: .95em; white-space: nowrap; }
+  /* Cantinho do chat: na TV fica um pouco maior e acima do rodapé */
+  .cantinho-chat { font-size: .75em; width: 26em; right: .8em; bottom: 2.2em; cursor: default; }
+  /* Na TV o cantinho é branco, para se destacar do fundo escuro */
+  .cantinho-chat { background: #fff; color: var(--hr-petroleo-escuro); border: 0; border-top: .3em solid var(--hr-laranja); box-shadow: 0 .5em 2em rgba(0,0,0,.45); }
+  .cantinho-chat .cantinho-titulo { color: var(--hr-petroleo); }
+  .cantinho-chat .cantinho-hora { color: #5b6475; }
   footer { padding: .3em 1.2em; color: var(--suave); font-size: .8em; display: flex; justify-content: space-between; }
   #conexao.falha { color: var(--urgente); font-weight: 600; }
 </style>
@@ -75,9 +82,10 @@
   <div class="relogio"><div class="hora" id="hora"></div><div class="data" id="data"></div></div>
 </header>
 <main id="quadro"></main>
+<div id="cantinho-chat" class="cantinho-chat" hidden></div>
 <footer><span id="conexao">Conectando…</span><span>Atualiza sozinho a cada 20 segundos</span></footer>
 
-<script src="/static/comum.js"></script>
+<script src="/static/comum.js?v=4"></script>
 <script>
 const CHAVE = new URLSearchParams(location.search).get("chave") || "";
 const quadro = document.getElementById("quadro");
@@ -99,19 +107,21 @@ function nomeDoMes(mes) {
 
 // Coluna extra, no fim do quadro, com as empresas que viraram clientes neste mês.
 // Fica sempre visível, mesmo antes de cadastrarem a primeira empresa do mês.
-function colunaNovosClientes() {
+function colunaNovosClientes(colunas) {
   const lista = novos.clientes;
+  const pendentes = lista.filter(c => c.pendente).length;
   const cartoes = lista.map(c => `
     <div class="cartao-cliente">
       <div class="titulo">${esc(c.nome)}</div>
       ${c.detalhe ? `<div class="detalhe">${esc(c.detalhe)}</div>` : ""}
+      ${c.pendente ? '<div class="pendente">⏳ Pendente</div>' : ""}
     </div>`).join("");
   const mes = nomeDoMes(novos.mes);
   return `
     <section class="coluna clientes">
       <div class="coluna-topo">
         <div class="avatar">★</div>
-        <div><div class="nome">Novos clientes</div><div class="setor">${esc(mes[0].toUpperCase() + mes.slice(1))}</div></div>
+        <div><div class="nome">Novos clientes</div><div class="setor">${esc(mes[0].toUpperCase() + mes.slice(1))}${pendentes ? ` · ${pendentes} ${pendentes === 1 ? "pendente" : "pendentes"}` : ""}</div></div>
         <div class="contagem"><b>${lista.length}</b>${lista.length === 1 ? "empresa" : "empresas"}</div>
       </div>
       <div class="boas-vindas">Sejam bem-vindos! 🎉</div>
@@ -124,7 +134,7 @@ function desenhar(painel) {
   // guarda onde cada coluna estava rolando, para a atualização não voltar ao topo
   const rolagem = {};
   quadro.querySelectorAll(".lista").forEach(l => rolagem[l.dataset.pessoa] = l.scrollTop);
-  const extra = colunaNovosClientes();
+  const extra = colunaNovosClientes(colunas);
   quadro.style.gridTemplateColumns = `repeat(${Math.max(colunas.length + (extra ? 1 : 0), 1)}, minmax(0, 1fr))`;
   quadro.innerHTML = colunas.map(c => {
     const p = c.pessoa;
@@ -182,7 +192,17 @@ function rolarColunas() {
   }
 }
 
+// Chat ao vivo no cantinho: busca as últimas mensagens a cada 5 s.
+// Busca sempre as últimas (e não só as novas) para que uma mensagem apagada também saia da TV.
+async function atualizarChat() {
+  try {
+    const r = await fetch("/api/chat?limite=6&chave=" + encodeURIComponent(CHAVE));
+    if (r.ok) desenharCantinhoChat(document.getElementById("cantinho-chat"), await r.json());
+  } catch { /* sem conexão: tenta de novo daqui a 5 s */ }
+}
+
 relogio(); setInterval(relogio, 1000);
+atualizarChat(); setInterval(atualizarChat, 5000);
 atualizar(); setInterval(atualizar, 20000);
 setInterval(rolarColunas, 50);
 </script>
