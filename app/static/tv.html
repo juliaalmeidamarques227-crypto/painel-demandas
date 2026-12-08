@@ -54,7 +54,7 @@
   .cartao-cliente { background: var(--cartao); border-radius: .5em; padding: .55em .7em; border-left: 5px solid var(--hr-laranja); }
   .cartao-cliente .titulo { font-weight: 700; font-size: 1.1em; line-height: 1.25; }
   .cartao-cliente .detalhe { color: var(--suave); font-size: .85em; }
-  .cartao-cliente .pendencias { color: var(--hr-laranja); font-size: .85em; font-weight: 700; margin-top: .15em; }
+  .cartao-cliente .pendente { color: var(--hr-laranja); font-size: .85em; font-weight: 700; margin-top: .15em; }
   /* Botão para voltar ao sistema: só aparece para quem abriu a TV logado (pelo botão "Modo TV").
      Na TV fixa (link com chave) não aparece. */
   .voltar[hidden] { display: none; }
@@ -107,34 +107,21 @@ function nomeDoMes(mes) {
 
 // Coluna extra, no fim do quadro, com as empresas que viraram clientes neste mês.
 // Fica sempre visível, mesmo antes de cadastrarem a primeira empresa do mês.
-// Conta as pendências de um novo cliente: demandas ainda em aberto (a fazer ou fazendo)
-// de qualquer pessoa da equipe cujo campo "Cliente" tem o mesmo nome da empresa.
-function pendenciasDoCliente(nome, colunas) {
-  const alvo = nome.trim().toLowerCase();
-  return colunas.flatMap(c => c.demandas)
-    .filter(d => d.status !== "feito" && (d.cliente || "").trim().toLowerCase() === alvo).length;
-}
-
-// Texto que aparece embaixo de cada empresa: "⏳ 1 pendência", "⏳ 2 pendências" ou nada.
-function textoPendencias(n) {
-  if (n === 0) return "";
-  return `<div class="pendencias">⏳ ${n} ${n === 1 ? "pendência" : "pendências"}</div>`;
-}
-
 function colunaNovosClientes(colunas) {
   const lista = novos.clientes;
+  const pendentes = lista.filter(c => c.pendente).length;
   const cartoes = lista.map(c => `
     <div class="cartao-cliente">
       <div class="titulo">${esc(c.nome)}</div>
       ${c.detalhe ? `<div class="detalhe">${esc(c.detalhe)}</div>` : ""}
-      ${textoPendencias(pendenciasDoCliente(c.nome, colunas))}
+      ${c.pendente ? '<div class="pendente">⏳ Pendente</div>' : ""}
     </div>`).join("");
   const mes = nomeDoMes(novos.mes);
   return `
     <section class="coluna clientes">
       <div class="coluna-topo">
         <div class="avatar">★</div>
-        <div><div class="nome">Novos clientes</div><div class="setor">${esc(mes[0].toUpperCase() + mes.slice(1))}</div></div>
+        <div><div class="nome">Novos clientes</div><div class="setor">${esc(mes[0].toUpperCase() + mes.slice(1))}${pendentes ? ` · ${pendentes} ${pendentes === 1 ? "pendente" : "pendentes"}` : ""}</div></div>
         <div class="contagem"><b>${lista.length}</b>${lista.length === 1 ? "empresa" : "empresas"}</div>
       </div>
       <div class="boas-vindas">Sejam bem-vindos! 🎉</div>

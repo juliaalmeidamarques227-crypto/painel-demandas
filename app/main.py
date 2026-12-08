@@ -352,7 +352,7 @@ def _buscar_novo_cliente(sessao: Session, cliente_id: int) -> NovoCliente:
 def criar_novo_cliente(dados: NovoClienteEntrada, pessoa: Pessoa = Depends(usuario_logado),
                        sessao: Session = Depends(obter_sessao)):
     c = NovoCliente(nome=dados.nome.strip(), mes=dados.mes, detalhe=dados.detalhe.strip(),
-                    criado_por=pessoa.nome)
+                    pendente=dados.pendente, criado_por=pessoa.nome)
     sessao.add(c)
     sessao.commit()
     return c
@@ -365,7 +365,7 @@ def alterar_novo_cliente(cliente_id: int, dados: NovoClienteAlteracao,
     c = _buscar_novo_cliente(sessao, cliente_id)
     for campo, valor in dados.model_dump(exclude_unset=True).items():
         if valor is not None:
-            setattr(c, campo, valor.strip())
+            setattr(c, campo, valor.strip() if isinstance(valor, str) else valor)
     sessao.commit()
     return c
 

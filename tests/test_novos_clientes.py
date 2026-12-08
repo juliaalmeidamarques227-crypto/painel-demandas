@@ -39,3 +39,27 @@ def test_sem_login_nem_chave_nao_ve_e_nao_cadastra(cliente):
 
 def test_mes_invalido_e_recusado(admin):
     assert admin.post("/api/novos-clientes", json={"nome": "X", "mes": "2026-13"}).status_code == 422
+
+
+def test_marcar_e_desmarcar_pendente(admin):
+    c = admin.post("/api/novos-clientes", json={"nome": "Mercado", "mes": "2026-12"}).json()
+    assert c["pendente"] is False
+    r = admin.patch(f"/api/novos-clientes/{c['id']}", json={"pendente": True})
+    assert r.json()["pendente"] is True and r.json()["nome"] == "Mercado"
+    r = admin.patch(f"/api/novos-clientes/{c['id']}", json={"pendente": False})
+    assert r.json()["pendente"] is False
+
+
+def test_banco_antigo_ganha_a_coluna_pendente():
+    """Simula o banco do Neon, criado antes de existir a coluna pendente."""
+    from sqlalchemy import create_engine, inspect, text
+    from app.banco import adicionar_colunas_novas
+    motor = create_engine("sqlite://")
+    with motor.begin() as conexao:
+        conexao.execute(text("CREATE TABLE novos_clientes (id INTEGER PRIMARY KEY, nome VARCHAR(100))"))
+        conexao.execute(text("INSERT INTO novos_clientes (nome) VALUES ('Padaria')"))
+    adicionar_colunas_novas(motor)
+    adicionar_colunas_novas(motor)  # rodar de novo não pode dar erro
+    assert "pendente" in {c["name"] for c in inspect(motor).get_columns("novos_clientes")}
+    with motor.connect() as conexao:
+        assert conexao.execute(text("SELECT pendente FROM novos_clientes")).scalar() in (0, False)
