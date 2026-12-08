@@ -23,7 +23,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import delete, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import banco
@@ -408,7 +408,10 @@ def ver_chat(request: Request, depois: int = 0, limite: int = Query(50, ge=1, le
     """
     if not chave_tv_valida(chave):
         usuario_logado(request, sessao)
-    consulta = select(Mensagem).where(Mensagem.id > depois)
+    # selectinload busca autores e reações de todas as mensagens de uma vez (2 consultas),
+    # em vez de uma consulta por mensagem: o banco fica em outro país, e cada ida e volta demora
+    consulta = select(Mensagem).where(Mensagem.id > depois).options(
+        selectinload(Mensagem.autor), selectinload(Mensagem.reacoes))
     consulta = consulta.order_by(Mensagem.id.desc()).limit(limite)
     mensagens = sessao.scalars(consulta).all()
     return [para_mensagem_saida(m) for m in reversed(mensagens)]
