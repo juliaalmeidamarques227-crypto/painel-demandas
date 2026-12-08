@@ -45,7 +45,10 @@ Um sistema só, com duas telas que leem o mesmo banco de dados:
 - **Feitas do dia:** a demanda concluída aparece riscada só no dia em que foi feita. No dia
   seguinte sai do painel, mas continua no **histórico**, com quem criou, quem alterou e quando.
 - **Novos clientes do mês:** uma coluna de boas-vindas com as empresas que viraram clientes.
-  Ela zera sozinha quando o mês vira.
+  A equipe marca **Pendente** quando falta algo para concluir a entrada da empresa, e a
+  coluna zera sozinha quando o mês vira.
+- **Chat da equipe:** mensagens rápidas com reações (✅ ❌ 👀). As últimas aparecem num
+  cantinho do quadro e da TV, e as mensagens com mais de 90 dias são apagadas sozinhas.
 - **Permissões:** cada pessoa exclui as demandas do próprio quadro; o administrador gerencia
   a equipe, redefine senhas, desativa acessos e vê o link da TV.
 - **Fuso horário correto:** "hoje" segue o horário de São Paulo, não o do servidor.
@@ -55,7 +58,8 @@ Um sistema só, com duas telas que leem o mesmo banco de dados:
 | --- | :---: | :---: |
 | Ver o quadro da equipe e o histórico | ✓ | ✓ |
 | Criar, editar e dar check em demandas (de qualquer pessoa) | ✓ | ✓ |
-| Adicionar e corrigir novos clientes do mês | ✓ | ✓ |
+| Adicionar e corrigir novos clientes do mês, marcar pendente | ✓ | ✓ |
+| Enviar mensagens e reagir no chat da equipe | ✓ | ✓ |
 | Trocar a própria senha | ✓ | ✓ |
 | Excluir demanda do próprio quadro | ✓ | ✓ |
 | Excluir demanda de qualquer pessoa | | ✓ |
@@ -91,7 +95,7 @@ uma chave no link em vez de login.
 app/
 ├── main.py              rotas da API, login, permissões e acesso da TV
 ├── painel.py            regras do painel: o que aparece, ordem, atrasadas, feitas do dia
-├── modelos.py           tabelas: pessoas, demandas, novos_clientes
+├── modelos.py           tabelas: pessoas, demandas, novos_clientes, mensagens, reacoes
 ├── esquemas.py          formato e validação do que entra e sai da API (Pydantic)
 ├── seguranca.py         hash e conferência de senha (scrypt)
 ├── banco.py             conexão com SQLite ou PostgreSQL
@@ -99,7 +103,7 @@ app/
 ├── demo.py              equipe e demandas fictícias para demonstração
 ├── copiar_para_nuvem.py migração única dos dados do SQLite para o PostgreSQL
 └── static/              index.html (quadro), tv.html (TV), comum.js, estilo.css
-tests/                   37 testes: acesso, demandas, regras do painel, senhas, migração
+tests/                   49 testes: acesso, demandas, regras do painel, chat, senhas, migração
 ```
 
 A documentação interativa da API (Swagger) fica em `/docs` quando o sistema está rodando.
@@ -166,9 +170,14 @@ dados.
 
 Usei o **Claude (IA da Anthropic) como ferramenta de apoio** para escrever boa parte do código,
 trabalhando por pull requests: eu descrevia o que precisava, revisava o resultado, testava e
-decidia o que entrava. O histórico de commits mostra isso com transparência. A partir daqui,
-as próximas melhorias são implementadas por mim, para aprofundar o domínio de cada parte do
-código.
+decidia o que entrava. O histórico de commits mostra isso com transparência.
+
+Depois da primeira versão, passei a escrever o código eu mesma, com a IA como orientadora
+(explicando conceitos e revisando o que eu fazia). O **chat da equipe** inteiro foi feito
+assim, em mais de 20 commits meus: tabela e reações no banco, rotas da API, limpeza
+automática das mensagens antigas, telas no computador e na TV e os testes. Também resolvi
+um erro de deploy causado por uma versão do FastAPI e fiz o contador de pendências da
+coluna de novos clientes.
 
 ## Próximos passos
 
