@@ -51,6 +51,7 @@
   .cartao-cliente { background: var(--cartao); border-radius: 8px; padding: 8px 10px; border: 1px solid var(--borda); border-left: 5px solid var(--hr-laranja); cursor: pointer; }
   .cartao-cliente .titulo { font-weight: 600; font-size: 14px; }
   .cartao-cliente .cliente { font-size: 12px; color: var(--suave); }
+  .cartao-cliente .pendencias { font-size: 12px; font-weight: 600; color: #B9770E; margin-top: 2px; }
 
   /* Equipe e histórico */
   .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px; padding: 16px; max-width: 980px; margin: 0 auto 16px; }
@@ -378,22 +379,27 @@ function pendenciasDoCliente(nome, colunas) {
     .filter(d => d.status !== "feito" && (d.cliente || "").trim().toLowerCase() === alvo).length;
 }
 
+// Texto que aparece embaixo de cada empresa: "⏳ 1 pendência", "⏳ 2 pendências" ou nada.
+function textoPendencias(n) {
+  if (n === 0) return "";
+  return `<div class="pendencias">⏳ ${n} ${n === 1 ? "pendência" : "pendências"}</div>`;
+}
+
 function colunaNovosClientes(termo) {
   const todos = estado.novos.clientes;
   const colunas = estado.painel.colunas;
-  const total = todos.reduce((t, c) => t + pendenciasDoCliente(c.nome, colunas), 0);
   const lista = todos.filter(c => !termo || (c.nome + " " + c.detalhe).toLowerCase().includes(termo));
   const cartoes = lista.map(c => `
     <div class="cartao-cliente" data-cliente="${c.id}" title="Clique para editar">
       <div class="titulo">${esc(c.nome)}</div>
       ${c.detalhe ? `<div class="cliente">${esc(c.detalhe)}</div>` : ""}
-      ${pendenciasDoCliente(c.nome, colunas) ? `<div class="cliente">⏳ ${pendenciasDoCliente(c.nome, colunas)} em aberto</div>` : ""}
+      ${textoPendencias(pendenciasDoCliente(c.nome, colunas))}
     </div>`).join("");
   return `
     <section class="coluna clientes">
       <div class="coluna-topo">
         <div class="avatar">★</div>
-        <div><div class="nome">Novos clientes</div><div class="setor">${esc(nomeDoMes(estado.novos.mes))} · ${todos.length} ${todos.length === 1 ? "empresa" : "empresas"} · ${total} em aberto</div></div>
+        <div><div class="nome">Novos clientes</div><div class="setor">${esc(nomeDoMes(estado.novos.mes))} · ${todos.length} ${todos.length === 1 ? "empresa" : "empresas"}</div></div>
         <button class="mais" data-novo-cliente="1" title="Adicionar novo cliente do mês">+</button>
       </div>
       ${cartoes || '<div class="vazio">Nenhum cliente novo ainda. Clique no + para adicionar.</div>'}
