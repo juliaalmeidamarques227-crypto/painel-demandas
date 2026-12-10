@@ -419,9 +419,7 @@ $("tela-login").addEventListener("submit", async e => {
 
 $("btn-sair").onclick = async () => { await api("/api/logout", { method: "POST" }); mostrarLogin(); };
 
-async function iniciar() {
-  
-  // ---------- lembretes das reuniões ----------
+// ---------- lembretes das reuniões ----------
 // 1 dia antes e 30 minutos antes: aviso no canto da tela, com som, e notificação do Windows.
 // Cada computador guarda (no localStorage) os lembretes que já mostrou, para não repetir.
 function tocarSom() {
@@ -487,6 +485,8 @@ document.addEventListener("click", () => {
 
 // Confere as reuniões a cada 30 s
 setInterval(() => conferirLembretes().catch(() => {}), 30000);
+
+async function iniciar() {
   try { estado.eu = await api("/api/eu"); } catch { return; }
   $("tela-login").hidden = true; $("sistema").hidden = false;
   $("quem").textContent = "Olá, " + estado.eu.nome;
@@ -996,6 +996,64 @@ $("cal-proximo").onclick = () => mudarMes(1);
 $("cal-hoje").onclick = () => {
   calendario.mes = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   abrirCalendario().catch(erro => avisar(erro.message));
+};
+
+// Janela da reunião: o administrador cria, edita e exclui; o resto da equipe só vê os detalhes
+function abrirReuniao(r) {
+  const f = $("form-reuniao");
+  const admin = estado.eu.admin;
+  calendario.editando = r;
+  f.reset();
+  if (r) {
+    f.titulo.value = r.titulo;
+    f.dia.value = r.inicio.slice(0, 10);   // "2026-12-10"
+    f.hora.value = r.inicio.slice(11, 16);  // "10:00"
+    f.formato.value = r.formato;
+    f.local.value = r.local;
+    f.observacao.value = r.observacao;
+  }
+  $("titulo-reuniao").textContent = !r ? "Nova reunião" : admin ? "Editar reunião" : "Reunião";
+  for (const campo of f.elements) if (campo.name) campo.disabled = !admin;
+  $("salvar-reuniao").hidden = !admin;
+  $("apagar-reuniao").hidden = !admin || !r;
+  $("erro-reuniao").textContent = "";
+  $("janela-reuniao").showModal();
+}
+
+$("nova-reuniao").onclick = () => abrirReuniao(null);
+
+// Clicar numa reunião (no mês ou na lista da direita) abre a janela dela
+function reuniaoClicada(e) {
+  const item = e.target.closest("[data-id]");
+  if (!item) return;
+  const id = Number(item.dataset.id);
+  const r = [...calendario.reunioes, ...calendario.proximas].find(x => x.id === id);
+  if (r) abrirReuniao(r);
+}
+$("cal-mes").onclick = reuniaoClicada;
+$("cal-proximas").onclick = reuniaoClicada;
+
+$("form-reuniao").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target;
+  const dados = { titulo: f.titulo.value.trim(), inicio: f.dia.value + "T" + f.hora.value,
+                  formato: f.formato.value, local: f.local.value.trim(), observacao: f.observacao.value.trim() };
+  try {
+    if (calendario.editando) await api("/api/reunioes/" + calendario.editando.id, { method: "PUT", body: dados });
+    else await api("/api/reunioes", { method: "POST", body: dados });
+    $("janela-reuniao").close();
+    avisar(calendario.editando ? "Reunião atualizada" : "Reunião marcada");
+    await abrirCalendario();
+  } catch (erro) { $("erro-reuniao").textContent = erro.message; }
+});
+
+$("apagar-reuniao").onclick = async () => {
+  const r = calendario.editando;
+  if (!r || !confirm(`Excluir a reunião "${r.titulo}"?`)) return;
+  try {
+    await api("/api/reunioes/" + r.id, { method: "DELETE" });
+    $("janela-reuniao").close(); avisar("Reunião excluída"); await abrirCalendario();
+  } catch (erro) { $("erro-reuniao").textContent = erro.message; }
 };
 
 api("/api/eu").then(iniciar, mostrarLogin);
