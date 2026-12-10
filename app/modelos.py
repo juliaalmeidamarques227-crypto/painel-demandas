@@ -109,3 +109,18 @@ class Reacao(Base):
     mensagem_id: Mapped[int] = mapped_column(ForeignKey("mensagens.id"), index=True)
     pessoa_id: Mapped[int] = mapped_column(ForeignKey("pessoas.id"))
     emoji: Mapped[str] = mapped_column(String(16))
+
+
+class Reuniao(Base):
+    """Reunião marcada pelo administrador. Aparece na aba Calendário e gera os lembretes."""
+
+    __tablename__ = "reunioes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    titulo: Mapped[str] = mapped_column(String(120))
+    inicio: Mapped[datetime] = mapped_column(DateTime, index=True)  # dia e hora, no horário de Brasília
+    formato: Mapped[str] = mapped_column(String(10), default="presencial")  # "presencial" ou "online"
+    local: Mapped[str] = mapped_column(String(300), default="")  # sala ou link da reunião
+    observacao: Mapped[str] = mapped_column(Text, default="")
+    criado_por: Mapped[str] = mapped_column(String(60), default="")
+    criado_em: Mapped[datetime] = mapped_column(DateTime, default=agora)
