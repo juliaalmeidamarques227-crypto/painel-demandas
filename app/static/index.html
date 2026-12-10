@@ -73,6 +73,33 @@
   .acoes .esquerda { margin-right: auto; }
   .rodape-demanda { font-size: 12px; color: var(--suave); margin-top: 10px; }
   #aviso { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--hr-petroleo); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+/* ---------- aba Calendário ---------- */
+  .cal-lado { display: grid; grid-template-columns: 1fr 280px; gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .cal-lado { grid-template-columns: 1fr; } }
+  .cal-topo { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .cal-topo h2 { margin: 0; font-size: 20px; flex: 1; }
+  .cal-nav { background: var(--cartao); color: var(--texto); border: 1px solid var(--borda); border-radius: 8px; width: 36px; height: 36px; font-size: 18px; }
+  .cal-semana { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 6px; text-align: center; font-size: 12px; font-weight: 600; color: var(--suave); }
+  .cal-mes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .cal-dia { background: var(--cartao); border: 1px solid var(--borda); border-radius: 10px; min-height: 96px; padding: 6px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .cal-dia.fds { background: var(--coluna); }
+  .cal-dia.fora { opacity: .4; }
+  .cal-dia .num { font-size: 13px; font-weight: 600; color: var(--suave); }
+  .cal-dia.hoje { border: 2px solid var(--hr-laranja); }
+  .cal-dia.hoje .num { background: var(--hr-laranja); color: var(--hr-petroleo-escuro); border-radius: 99px; width: 24px; height: 24px; display: grid; place-items: center; }
+  .reuniao { font-size: 12px; line-height: 1.25; border-radius: 6px; padding: 3px 6px; cursor: pointer; overflow-wrap: anywhere;
+             border-left: 4px solid var(--hr-petroleo-medio); background: color-mix(in srgb, var(--hr-verde-agua) 55%, var(--cartao)); }
+  .reuniao.online { border-left-color: var(--hr-laranja); background: color-mix(in srgb, var(--hr-laranja) 22%, var(--cartao)); }
+  .cal-legenda { display: flex; gap: 16px; margin-top: 12px; font-size: 13px; color: var(--suave); }
+  .cal-legenda span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--hr-petroleo-medio); }
+  .cal-legenda span.online::before { background: var(--hr-laranja); }
+  .cal-proximas { background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px; padding: 14px; }
+  .cal-proximas h3 { margin: 0 0 10px; font-size: 15px; }
+  .prox { border-left: 4px solid var(--hr-petroleo-medio); padding: 4px 10px; margin-bottom: 10px; cursor: pointer; }
+  .prox.online { border-left-color: var(--hr-laranja); }
+  .prox .t { font-weight: 600; font-size: 14px; }
+  .prox .s { font-size: 12px; color: var(--suave); overflow-wrap: anywhere; }
+
 </style>
 </head>
 <body>
@@ -98,6 +125,7 @@
     <button data-aba="quadro" class="ativo">Quadro</button>
     <button data-aba="historico">Histórico</button>
     <button data-aba="chat">Chat <span class="contador" id="chat-novas" hidden></span></button>
+    <button data-aba="calendario">Calendário</button>
     <button data-aba="equipe" class="so-admin">Equipe</button>
     <a href="/tv" id="abrir-tv">Modo TV</a>
     <span class="quem" id="quem"></span>
@@ -146,6 +174,27 @@
 
   <div id="cantinho-chat" class="cantinho-chat" title="Abrir o chat" hidden></div>
 
+  <section id="aba-calendario" hidden>
+    <div class="cal-lado">
+      <div>
+        <div class="cal-topo">
+          <button class="cal-nav" id="cal-anterior" title="Mês anterior">‹</button>
+          <h2 id="cal-titulo"></h2>
+          <button class="btn secundario" id="cal-hoje">Hoje</button>
+          <button class="cal-nav" id="cal-proximo" title="Próximo mês">›</button>
+          <button class="btn so-admin" id="nova-reuniao">+ Nova reunião</button>
+        </div>
+        <div class="cal-semana"><div>Dom</div><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div></div>
+        <div class="cal-mes" id="cal-mes"></div>
+        <div class="cal-legenda"><span>Presencial</span><span class="online">Online</span></div>
+      </div>
+      <div class="cal-proximas">
+        <h3>Próximas reuniões</h3>
+        <div id="cal-proximas"></div>
+      </div>
+    </div>
+  </section>
+  
   <section id="aba-equipe" hidden>
     <div class="cartao">
       <div class="barra"><b style="flex:1">Equipe do escritório</b><button class="btn" id="nova-pessoa">+ Adicionar pessoa</button></div>
@@ -316,11 +365,12 @@ async function iniciar() {
 // ---------- abas ----------
 document.querySelectorAll("nav [data-aba]").forEach(botao => botao.onclick = () => {
   document.querySelectorAll("nav [data-aba]").forEach(b => b.classList.toggle("ativo", b === botao));
-  for (const aba of ["quadro", "historico", "chat", "equipe"]) $("aba-" + aba).hidden = aba !== botao.dataset.aba;
+  for (const aba of ["quadro", "historico", "chat", "calendario", "equipe"]) $("aba-" + aba).hidden = aba !== botao.dataset.aba;
   if (botao.dataset.aba === "historico") carregarHistorico();
   if (botao.dataset.aba === "equipe") carregarEquipe();
   if (botao.dataset.aba === "quadro") carregarQuadro();
   if (botao.dataset.aba === "chat") abrirChat();
+  if (botao.dataset.aba === "calendario") abrirCalendario();
   atualizarCantinho();
 });
 
@@ -732,6 +782,88 @@ setInterval(() => {
 setInterval(() => {
   if (!$("sistema").hidden && !$("aba-quadro").hidden && !document.querySelector("dialog[open]")) carregarQuadro().catch(() => {});
 }, 30000);
+
+// ---------- calendário de reuniões ----------
+const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho",
+               "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const calendario = { mes: new Date(new Date().getFullYear(), new Date().getMonth(), 1), reunioes: [], proximas: [] };
+
+// Data no formato "2026-12-10" (do jeito que o servidor manda)
+function chaveDia(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+// "Hoje · 10:00", "Amanhã · 10:00" ou "qui 17/12 · 09:30"
+function quandoTexto(inicio) {
+  const d = new Date(inicio);  // sem "Z" no fim: o navegador entende como hora daqui
+  const hora = inicio.slice(11, 16);
+  const amanha = new Date(); amanha.setDate(amanha.getDate() + 1);
+  if (chaveDia(d) === chaveDia(new Date())) return "Hoje · " + hora;
+  if (chaveDia(d) === chaveDia(amanha)) return "Amanhã · " + hora;
+  return SEMANA[d.getDay()] + " " + inicio.slice(8, 10) + "/" + inicio.slice(5, 7) + " · " + hora;
+}
+
+function textoFormato(r) {
+  return (r.formato === "online" ? "💻 Online" : "📍 Presencial") + (r.local ? " · " + esc(r.local) : "");
+}
+
+async function abrirCalendario() {
+  const mes = chaveDia(calendario.mes).slice(0, 7);  // "2026-12"
+  [calendario.reunioes, calendario.proximas] = await Promise.all([
+    api("/api/reunioes?mes=" + mes),
+    api("/api/reunioes/proximas"),
+  ]);
+  desenharMes();
+  desenharProximas();
+}
+
+function desenharMes() {
+  const m = calendario.mes;
+  $("cal-titulo").textContent = MESES[m.getMonth()] + " de " + m.getFullYear();
+  const porDia = {};  // { "2026-12-10": [reuniões desse dia] }
+  for (const r of calendario.reunioes) (porDia[r.inicio.slice(0, 10)] ??= []).push(r);
+  // Começa no domingo antes do dia 1 e termina no sábado depois do último dia
+  const dia = new Date(m.getFullYear(), m.getMonth(), 1 - m.getDay());
+  const ultimo = new Date(m.getFullYear(), m.getMonth() + 1, 0);
+  ultimo.setDate(ultimo.getDate() + 6 - ultimo.getDay());
+  const hoje = chaveDia(new Date());
+  let html = "";
+  while (dia <= ultimo) {
+    const chave = chaveDia(dia);
+    let classes = "cal-dia";
+    if (dia.getMonth() !== m.getMonth()) classes += " fora";
+    if (dia.getDay() === 0 || dia.getDay() === 6) classes += " fds";
+    if (chave === hoje) classes += " hoje";
+    const reunioes = (porDia[chave] || []).map(r =>
+      `<div class="reuniao ${r.formato}" data-id="${r.id}" title="${esc(r.titulo)}"><b>${r.inicio.slice(11, 16)}</b> ${esc(r.titulo)}</div>`
+    ).join("");
+    html += `<div class="${classes}"><span class="num">${dia.getDate()}</span>${reunioes}</div>`;
+    dia.setDate(dia.getDate() + 1);
+  }
+  $("cal-mes").innerHTML = html;
+}
+
+function desenharProximas() {
+  const lista = calendario.proximas.slice(0, 5);
+  $("cal-proximas").innerHTML = lista.length === 0 ? '<p class="suave">Nenhuma reunião marcada.</p>' :
+    lista.map(r => `<div class="prox ${r.formato}" data-id="${r.id}">
+      <div class="t">${esc(r.titulo)}</div>
+      <div class="s">${quandoTexto(r.inicio)}</div>
+      <div class="s">${textoFormato(r)}</div>
+    </div>`).join("");
+}
+
+function mudarMes(quantos) {
+  calendario.mes = new Date(calendario.mes.getFullYear(), calendario.mes.getMonth() + quantos, 1);
+  abrirCalendario().catch(erro => avisar(erro.message));
+}
+$("cal-anterior").onclick = () => mudarMes(-1);
+$("cal-proximo").onclick = () => mudarMes(1);
+$("cal-hoje").onclick = () => {
+  calendario.mes = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  abrirCalendario().catch(erro => avisar(erro.message));
+};
 
 api("/api/eu").then(iniciar, mostrarLogin);
 </script>
