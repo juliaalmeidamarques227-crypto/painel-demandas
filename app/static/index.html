@@ -419,7 +419,6 @@ $("tela-login").addEventListener("submit", async e => {
 
 $("btn-sair").onclick = async () => { await api("/api/logout", { method: "POST" }); mostrarLogin(); };
 
-async function iniciar() {
   
   // ---------- lembretes das reuniões ----------
 // 1 dia antes e 30 minutos antes: aviso no canto da tela, com som, e notificação do Windows.
@@ -487,7 +486,9 @@ document.addEventListener("click", () => {
 
 // Confere as reuniões a cada 30 s
 setInterval(() => conferirLembretes().catch(() => {}), 30000);
-  try { estado.eu = await api("/api/eu"); } catch { return; }
+async function iniciar() {  
+
+try { estado.eu = await api("/api/eu"); } catch { return; }
   $("tela-login").hidden = true; $("sistema").hidden = false;
   $("quem").textContent = "Olá, " + estado.eu.nome;
   document.querySelectorAll(".so-admin").forEach(el => el.hidden = !estado.eu.admin);
