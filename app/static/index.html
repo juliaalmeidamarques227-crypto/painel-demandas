@@ -292,6 +292,56 @@
   </form>
 </dialog>
 
+<!-- ===== Janela: reunião ===== -->
+<dialog id="janela-reuniao">
+  
+<form method="dialog" id="form-reuniao">
+    
+<h2 id="titulo-reuniao">Nova reunião</h2>
+    
+<div class="grade">
+      
+<label class="inteira">Título <input name="titulo" maxlength="120" required></label>
+      
+<label>Dia <input name="dia" type="date" required></label>
+      
+<label>Horário <input name="hora" type="time" required></label>
+      
+<label>Formato
+        
+<select name="formato">
+          
+<option value="presencial">📍 Presencial</option>
+          
+<option value="online">💻 Online</option>
+        
+</select>
+      
+</label>
+      
+<label>Local ou link <input name="local" maxlength="300" placeholder="Ex.: Sala de reunião"></label>
+      
+<label class="inteira">Observação (opcional) <textarea name="observacao" rows="3" maxlength="1000"></textarea></label>
+    
+</div>
+    
+<p class="suave">🔔 A equipe toda recebe o lembrete 1 dia antes e 30 minutos antes.</p>
+    
+<div class="erro" id="erro-reuniao"></div>
+    
+<div class="acoes">
+      
+<button type="button" class="btn perigo esquerda" id="apagar-reuniao">Excluir</button>
+      
+<button type="button" class="btn secundario" data-fechar>Fechar</button>
+      
+<button class="btn" id="salvar-reuniao">Salvar</button>
+    
+</div>
+  
+</form>
+</dialog>
+
 <!-- ===== Janela: trocar senha ===== -->
 <dialog id="janela-senha">
   <form method="dialog" id="form-senha">
