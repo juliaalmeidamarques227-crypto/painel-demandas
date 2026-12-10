@@ -100,6 +100,13 @@
   .prox .t { font-weight: 600; font-size: 14px; }
   .prox .s { font-size: 12px; color: var(--suave); overflow-wrap: anywhere; }
 
+/* Lembrete de reunião: canto de baixo, à esquerda, para não cobrir o cantinho do chat */
+  .lembrete { position: fixed; left: 16px; bottom: 16px; z-index: 30; width: min(320px, calc(100vw - 32px)); background: var(--cartao); border: 1px solid var(--borda); border-top: 4px solid var(--urgente); border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.22); padding: 10px 12px; font-size: 13px; animation: chegou .5s ease-out; }
+  .lembrete-topo { font-weight: 700; font-size: 12px; color: var(--urgente); text-transform: uppercase; }
+  .lembrete-nome { font-weight: 700; font-size: 15px; margin: 2px 0; }
+  .lembrete .acoes { margin-top: 8px; }
+  .lembrete .btn { font-size: 12px; padding: 4px 10px; }
+
 </style>
 </head>
 <body>
@@ -173,6 +180,15 @@
   </section>
 
   <div id="cantinho-chat" class="cantinho-chat" title="Abrir o chat" hidden></div>
+  <div id="lembrete" class="lembrete" hidden>
+    <div class="lembrete-topo" id="lembrete-titulo"></div>
+    <div class="lembrete-nome" id="lembrete-nome"></div>
+    <div id="lembrete-quando"></div>
+    <div class="acoes">
+      <button class="btn secundario" id="lembrete-ver">Ver no calendário</button>
+      <button class="btn" id="lembrete-ok">Ok, entendi</button>
+    </div>
+  </div>
 
   <section id="aba-calendario" hidden>
     <div class="cal-lado">
@@ -404,6 +420,73 @@ $("tela-login").addEventListener("submit", async e => {
 $("btn-sair").onclick = async () => { await api("/api/logout", { method: "POST" }); mostrarLogin(); };
 
 async function iniciar() {
+  
+  // ---------- lembretes das reuniões ----------
+// 1 dia antes e 30 minutos antes: aviso no canto da tela, com som, e notificação do Windows.
+// Cada computador guarda (no localStorage) os lembretes que já mostrou, para não repetir.
+function tocarSom() {
+  try {
+    const som = new AudioContext();
+    [0, 0.25].forEach((atraso, i) => {  // duas notinhas: "plim-plim"
+      const nota = som.createOscillator();
+      const volume = som.createGain();
+      nota.frequency.value = i === 0 ? 880 : 1175;
+      volume.gain.setValueAtTime(0.25, som.currentTime + atraso);
+      volume.gain.exponentialRampToValueAtTime(0.001, som.currentTime + atraso + 0.4);
+      nota.connect(volume).connect(som.destination);
+      nota.start(som.currentTime + atraso);
+      nota.stop(som.currentTime + atraso + 0.4);
+    });
+  } catch { /* computador sem som: segue sem */ }
+}
+
+function mostrarLembrete(r, titulo) {
+  $("lembrete-titulo").textContent = "🔔 " + titulo;
+  $("lembrete-nome").textContent = r.titulo;
+  $("lembrete-quando").innerHTML = quandoTexto(r.inicio) + " · " + textoFormato(r);
+  $("lembrete").hidden = false;
+  tocarSom();
+  if ("Notification" in window && Notification.permission === "granted") {
+    new Notification("🔔 " + titulo, { body: r.titulo + " · " + quandoTexto(r.inicio), icon: "/static/icone.png" });
+  }
+}
+
+async function conferirLembretes() {
+  if ($("sistema").hidden) return;  // ninguém logado
+  const proximas = await api("/api/reunioes/proximas");
+  const agora = new Date();
+  for (const r of proximas) {
+    const minutos = (new Date(r.inicio) - agora) / 60000;  // quanto falta, em minutos
+    let tipo = null, titulo = "";
+    if (minutos <= 30) {
+      tipo = "30min";
+      titulo = "Reunião em " + Math.max(1, Math.round(minutos)) + " minutos";
+    } else if (minutos <= 24 * 60) {
+      tipo = "1dia";
+      titulo = quandoTexto(r.inicio).startsWith("Hoje") ? "Reunião hoje" : "Reunião amanhã";
+    }
+    if (!tipo) continue;  // ainda falta mais de 1 dia
+    const chave = `lembrete-${r.id}-${r.inicio}-${tipo}`;
+    if (localStorage.getItem(chave)) continue;  // este computador já avisou
+    localStorage.setItem(chave, "1");
+    mostrarLembrete(r, titulo);
+    return;  // um lembrete por vez; o próximo aparece na conferida seguinte
+  }
+}
+
+$("lembrete-ok").onclick = () => $("lembrete").hidden = true;
+$("lembrete-ver").onclick = () => {
+  $("lembrete").hidden = true;
+  document.querySelector('nav [data-aba="calendario"]').click();
+};
+
+// No primeiro clique na página, o navegador pergunta se pode mostrar notificações
+document.addEventListener("click", () => {
+  if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
+}, { once: true });
+
+// Confere as reuniões a cada 30 s
+setInterval(() => conferirLembretes().catch(() => {}), 30000);
   try { estado.eu = await api("/api/eu"); } catch { return; }
   $("tela-login").hidden = true; $("sistema").hidden = false;
   $("quem").textContent = "Olá, " + estado.eu.nome;
