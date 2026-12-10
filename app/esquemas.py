@@ -171,3 +171,29 @@ class ReacaoEntrada(BaseModel):
     """O emoji clicado. Se a pessoa já tinha reagido com ele, a reação sai (liga/desliga)."""
 
     emoji: str = Field(min_length=1, max_length=16)
+
+FORMATO = r"^(presencial|online)$"
+
+
+class ReuniaoEntrada(BaseModel):
+    """O que o administrador manda ao criar ou editar uma reunião."""
+
+    titulo: str = Field(min_length=1, max_length=120)
+    inicio: datetime
+    formato: str = Field("presencial", pattern=FORMATO)
+    local: str = Field("", max_length=300)
+    observacao: str = Field("", max_length=1000)
+
+
+class ReuniaoSaida(BaseModel):
+    """O que o sistema devolve para mostrar a reunião no calendário."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    titulo: str
+    inicio: datetime
+    formato: str
+    local: str
+    observacao: str
+    criado_por: str
