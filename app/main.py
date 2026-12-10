@@ -15,7 +15,7 @@ import logging
 import os
 import secrets
 import socket
-from datetime import timedelta
+from datetime import datetime, timedelta
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -33,10 +33,10 @@ from .esquemas import (
     MES, DemandaAlteracao, DemandaEntrada, DemandaSaida, Login, MensagemEntrada,
     MensagemSaida, NovoClienteAlteracao, ReacaoEntrada, NovoClienteEntrada, NovoClienteSaida,
     NovosClientesDoMes, Painel,
-    PessoaAlteracao, PessoaEntrada, PessoaSaida, TrocaSenha,
+    PessoaAlteracao, PessoaEntrada, PessoaSaida, ReuniaoEntrada, ReuniaoSaida, TrocaSenha,
 )
-from .modelos import EMOJIS_REACAO, Demanda, Mensagem, NovoCliente, Pessoa, Reacao, Status, agora
-from .painel import hoje_local, montar_painel, para_saida
+from .modelos import EMOJIS_REACAO, Demanda, Mensagem, NovoCliente, Pessoa, Reacao, Reuniao, Status, agora
+from .painel import fuso, hoje_local, montar_painel, para_saida
 from .seguranca import conferir_senha, gerar_hash
 
 carregar_env()  # antes de ler qualquer variável
@@ -462,3 +462,70 @@ def reagir(mensagem_id: int, dados: ReacaoEntrada, pessoa: Pessoa = Depends(usua
     sessao.commit()
     sessao.refresh(m)
     return para_mensagem_saida(m)
+
+# ---------- calendário de reuniões ----------
+
+def agora_local() -> datetime:
+    """Hora de agora em Brasília, sem fuso (as reuniões são guardadas assim)."""
+    return datetime.now(fuso()).replace(tzinfo=None)
+
+
+@app.get("/api/reunioes", response_model=list[ReuniaoSaida])
+def listar_reunioes(mes: str = Query(pattern=MES), _: Pessoa = Depends(usuario_logado),
+                    sessao: Session = Depends(obter_sessao)):
+    """Reuniões de um mês (ex.: 2026-12), para desenhar o calendário."""
+    ano, numero = int(mes[:4]), int(mes[5:])
+    comeco = datetime(ano, numero, 1)
+    fim = datetime(ano + 1, 1, 1) if numero == 12 else datetime(ano, numero + 1, 1)
+    return sessao.scalars(
+        select(Reuniao).where(Reuniao.inicio >= comeco, Reuniao.inicio < fim).order_by(Reuniao.inicio)
+    ).all()
+
+
+@app.get("/api/reunioes/proximas", response_model=list[ReuniaoSaida])
+def proximas_reunioes(_: Pessoa = Depends(usuario_logado), sessao: Session = Depends(obter_sessao)):
+    """As próximas reuniões: a lista ao lado do calendário e os lembretes usam esta."""
+    return sessao.scalars(
+        select(Reuniao).where(Reuniao.inicio >= agora_local()).order_by(Reuniao.inicio).limit(10)
+    ).all()
+
+
+def _buscar_reuniao(sessao: Session, reuniao_id: int) -> Reuniao:
+    r = sessao.get(Reuniao, reuniao_id)
+    if r is None:
+        raise HTTPException(404, "Reunião não encontrada.")
+    return r
+
+
+def _preencher_reuniao(r: Reuniao, dados: ReuniaoEntrada) -> None:
+    r.titulo = dados.titulo.strip()
+    r.inicio = dados.inicio.replace(tzinfo=None)
+    r.formato = dados.formato
+    r.local = dados.local.strip()
+    r.observacao = dados.observacao.strip()
+
+
+@app.post("/api/reunioes", response_model=ReuniaoSaida, status_code=201)
+def criar_reuniao(dados: ReuniaoEntrada, admin: Pessoa = Depends(somente_admin),
+                  sessao: Session = Depends(obter_sessao)):
+    r = Reuniao(criado_por=admin.nome)
+    _preencher_reuniao(r, dados)
+    sessao.add(r)
+    sessao.commit()
+    return r
+
+
+@app.put("/api/reunioes/{reuniao_id}", response_model=ReuniaoSaida)
+def alterar_reuniao(reuniao_id: int, dados: ReuniaoEntrada, _: Pessoa = Depends(somente_admin),
+                    sessao: Session = Depends(obter_sessao)):
+    r = _buscar_reuniao(sessao, reuniao_id)
+    _preencher_reuniao(r, dados)
+    sessao.commit()
+    return r
+
+
+@app.delete("/api/reunioes/{reuniao_id}", status_code=204)
+def apagar_reuniao(reuniao_id: int, _: Pessoa = Depends(somente_admin),
+                   sessao: Session = Depends(obter_sessao)):
+    sessao.delete(_buscar_reuniao(sessao, reuniao_id))
+    sessao.commit()
