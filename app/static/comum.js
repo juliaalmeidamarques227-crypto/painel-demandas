@@ -64,3 +64,19 @@ function desenharCantinhoChat(caixa, mensagens, quantas = 3) {
     </div>`;
   }).join("");
 }
+
+// ---------- som de mensagem nova no chat ----------
+// Um "plim" curto, diferente do som do lembrete de reunião.
+function tocarSomChat() {
+  try {
+    const som = new AudioContext();
+    const nota = som.createOscillator();
+    const volume = som.createGain();
+    nota.frequency.value = 660;
+    volume.gain.setValueAtTime(0.2, som.currentTime);
+    volume.gain.exponentialRampToValueAtTime(0.001, som.currentTime + 0.3);
+    nota.connect(volume).connect(som.destination);
+    nota.start();
+    nota.stop(som.currentTime + 0.3);
+  } catch { /* computador sem som: segue sem */ }
+}
