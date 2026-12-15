@@ -65,6 +65,8 @@ class Demanda(Base):
     atualizado_em: Mapped[datetime] = mapped_column(DateTime, default=agora, onupdate=agora)
     concluido_em: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
+    posicao: Mapped[int | None] = mapped_column(Integer, nullable=True)  # ordem que a pessoa escolheu arrastando
+
     responsavel: Mapped[Pessoa] = relationship(back_populates="demandas")
 
 
