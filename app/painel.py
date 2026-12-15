@@ -54,6 +54,9 @@ def chave_ordem(d: Demanda, hoje: date):
         PESO_PRIORIDADE.get(d.prioridade, 2),
         d.prazo or date.max,
         d.id,
+        d.status == Status.FEITO,  # feitas sempre no fim da coluna
+        d.posicao is not None,  # demanda nova (ainda sem lugar) aparece em cima
+        d.posicao or 0,  # depois, na ordem que a pessoa arrastou
     )
 
 
