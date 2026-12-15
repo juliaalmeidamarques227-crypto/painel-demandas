@@ -81,3 +81,8 @@ label.check input { width: auto; }
 .cantinho-msg b { color: var(--cor); }
 .cantinho-hora { color: var(--suave); font-size: .9em; }
 @keyframes chegou { from { opacity: 0; transform: translateY(8px); } }
+
+/* Sinal no título do cantinho: verde quando teve mensagem nas últimas 24 h, cinza quando não */
+.cantinho-sinal { float: right; padding: 0 7px; border-radius: 99px; background: var(--baixa); color: #fff; font-size: .9em; }
+.cantinho-sinal.tem { background: #1e8e3e; }
+.cantinho-vazio { color: var(--suave); font-style: italic; }
