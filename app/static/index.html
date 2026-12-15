@@ -37,6 +37,8 @@
   .coluna-topo .mais { margin-left: auto; background: var(--botao); color: var(--botao-texto); border: 0; border-radius: 8px; width: 32px; height: 32px; font-size: 20px; line-height: 1; font-weight: 700; }
   .cartao-demanda { background: var(--cartao); border-radius: 8px; padding: 8px 10px; display: flex; gap: 8px; align-items: flex-start; border-top: 1px solid var(--borda); border-right: 1px solid var(--borda); border-bottom: 1px solid var(--borda); }
   .cartao-demanda input[type=checkbox] { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--ok); cursor: pointer; }
+  .cartao-demanda[draggable=true] { cursor: grab; }
+  .cartao-demanda.arrastando { opacity: .4; }
   .cartao-demanda .corpo { flex: 1; min-width: 0; cursor: pointer; }
   .cartao-demanda .titulo { font-weight: 600; font-size: 14px; }
   .cartao-demanda .cliente { font-size: 12px; color: var(--suave); }
@@ -533,7 +535,7 @@ function desenharQuadro() {
     const p = c.pessoa;
     const demandas = c.demandas.filter(d => !termo || (d.titulo + " " + d.cliente).toLowerCase().includes(termo));
     const cartoes = demandas.map(d => `
-      <div class="cartao-demanda p-${d.prioridade} ${d.status === "feito" ? "feito" : ""}">
+     <div class="cartao-demanda p-${d.prioridade} ${d.status === "feito" ? "feito" : ""}" draggable="${d.status !== "feito" && !termo}" data-arrastar="${d.id}">
         <input type="checkbox" title="Marcar como feita" data-check="${d.id}" ${d.status === "feito" ? "checked" : ""}>
         <div class="corpo" data-abrir="${d.id}">
           <div class="titulo">${esc(d.titulo)}</div>
@@ -542,7 +544,7 @@ function desenharQuadro() {
         </div>
       </div>`).join("");
     return `
-      <section class="coluna" style="--cor:${p.cor}">
+      <section class="coluna" style="--cor:${p.cor}" data-coluna="${p.id}">
         <div class="coluna-topo">
           <div class="avatar">${esc(iniciais(p.nome))}</div>
           <div><div class="nome">${esc(p.nome)}</div><div class="setor">${esc(p.setor)} · ${c.abertas} em aberto</div></div>
@@ -604,6 +606,38 @@ $("quadro").addEventListener("click", async e => {
     }
   } catch (erro) { avisar(erro.message); }
 });
+
+// ---------- arrastar cartões ----------
+let arrastando = null;  // o cartão que está sendo arrastado agora
+
+$("quadro").addEventListener("dragstart", e => {
+  arrastando = e.target.closest("[draggable=true]");
+  if (!arrastando) return;
+  e.dataTransfer.setData("text/plain", "");  // o Firefox só arrasta com isso
+  arrastando.classList.add("arrastando");
+});
+
+$("quadro").addEventListener("dragover", e => {
+  if (!arrastando) return;
+  if (e.target.closest("[data-coluna]") !== arrastando.parentElement) return;  // só na mesma coluna
+  e.preventDefault();  // avisa o navegador que pode soltar aqui
+  const alvo = e.target.closest("[draggable=true]");
+  if (!alvo || alvo === arrastando) return;
+  const meio = alvo.getBoundingClientRect().top + alvo.offsetHeight / 2;
+  alvo.parentElement.insertBefore(arrastando, e.clientY < meio ? alvo : alvo.nextSibling);
+});
+
+$("quadro").addEventListener("dragend", async () => {
+  if (!arrastando) return;
+  const coluna = arrastando.parentElement;
+  arrastando.classList.remove("arrastando");
+  arrastando = null;
+  const ids = [...coluna.querySelectorAll("[draggable=true]")].map(c => Number(c.dataset.arrastar));
+  try { await api("/api/demandas/ordem", { method: "PUT", body: { ids } }); }
+  catch (erro) { avisar(erro.message); }
+  await carregarQuadro();
+});
+
 
 // ---------- janela de demanda ----------
 function abrirDemanda(d, responsavelId) {
@@ -918,7 +952,7 @@ setInterval(() => {
 
 // Atualiza o quadro a cada 30 s, quando nenhuma janela está aberta
 setInterval(() => {
-  if (!$("sistema").hidden && !$("aba-quadro").hidden && !document.querySelector("dialog[open]")) carregarQuadro().catch(() => {});
+if (!arrastando && !$("sistema").hidden && !$("aba-quadro").hidden && !document.querySelector("dialog[open]")) carregarQuadro().catch(() => {});
 }, 30000);
 
 // ---------- calendário de reuniões ----------
