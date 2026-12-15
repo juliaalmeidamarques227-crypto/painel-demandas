@@ -199,7 +199,7 @@ let ultimoIdChat = null;  // número da última mensagem que a TV já mostrou (n
 async function atualizarChat() {
   try {
     const r = await fetch("/api/chat?limite=6&chave=" + encodeURIComponent(CHAVE));
-if (r.ok) {
+    if (r.ok) {
       const mensagens = await r.json();
       desenharCantinhoChat(document.getElementById("cantinho-chat"), mensagens);
       // Maior número entre as mensagens (0 se não tem nenhuma)

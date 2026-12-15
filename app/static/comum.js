@@ -55,11 +55,12 @@ function desenharCantinhoChat(caixa, mensagens, quantas = 3) {
   if (caixa.dataset.ids === ids) return;  // nada mudou: não redesenha
   const jaTinha = new Set((caixa.dataset.ids || "").split(","));
   caixa.dataset.ids = ids;
-const sinal = deHoje.length
+  const sinal = deHoje.length
     ? '<span class="cantinho-sinal tem">● Nova mensagem</span>'
     : '<span class="cantinho-sinal">Sem mensagens</span>';
   const vazio = deHoje.length ? "" : '<div class="cantinho-vazio">Nenhuma mensagem nas últimas 24 h</div>';
-  caixa.innerHTML = '<div class="cantinho-titulo">💬 Chat da equipe ' + sinal + '</div>' + vazio + deHoje.map(m => {    const hora = new Date(m.criado_em + "Z").toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  caixa.innerHTML = '<div class="cantinho-titulo">💬 Chat da equipe ' + sinal + '</div>' + vazio + deHoje.map(m => {   
+    const hora = new Date(m.criado_em + "Z").toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
     const nova = jaTinha.has(String(m.id)) ? "" : " nova";  // só a que acabou de chegar ganha a animação
     // Uma linha por mensagem: "Ana 10:32 texto..." (texto longo é cortado com reticências)
     return `<div class="cantinho-msg${nova}" style="--cor:${esc(m.autor_cor)}" title="${esc(m.texto)}">
