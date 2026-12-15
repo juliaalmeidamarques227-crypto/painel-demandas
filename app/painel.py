@@ -49,14 +49,15 @@ def para_saida(d: Demanda, hoje: date) -> DemandaSaida:
 
 def chave_ordem(d: Demanda, hoje: date):
     return (
+        d.status == Status.FEITO,  # feitas sempre no fim da coluna
+        d.posicao is not None,  # demanda nova (ainda sem lugar) aparece em cima
+        d.posicao or 0,  # depois, na ordem que a pessoa arrastou
         PESO_STATUS[Status(d.status)],
         0 if esta_atrasada(d, hoje) else 1,
         PESO_PRIORIDADE.get(d.prioridade, 2),
         d.prazo or date.max,
         d.id,
-        d.status == Status.FEITO,  # feitas sempre no fim da coluna
-        d.posicao is not None,  # demanda nova (ainda sem lugar) aparece em cima
-        d.posicao or 0,  # depois, na ordem que a pessoa arrastou
+        
     )
 
 
