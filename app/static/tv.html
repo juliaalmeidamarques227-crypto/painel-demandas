@@ -7,7 +7,7 @@
 <link rel="icon" href="/static/icone.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/estilo.css?v=4">
+<link rel="stylesheet" href="/static/estilo.css?v=5">
 <style>
   /* A TV usa sempre o tema escuro: cansa menos a vista e destaca as cores. */
   :root {
@@ -85,7 +85,7 @@
 <div id="cantinho-chat" class="cantinho-chat" hidden></div>
 <footer><span id="conexao">Conectando…</span><span>Atualiza sozinho a cada 20 segundos</span></footer>
 
-<script src="/static/comum.js?v=4"></script>
+<script src="/static/comum.js?v=5"></script>
 <script>
 const CHAVE = new URLSearchParams(location.search).get("chave") || "";
 const quadro = document.getElementById("quadro");
@@ -194,11 +194,20 @@ function rolarColunas() {
 
 // Chat ao vivo no cantinho: busca as últimas mensagens a cada 5 s.
 // Busca sempre as últimas (e não só as novas) para que uma mensagem apagada também saia da TV.
+let ultimoIdChat = null;  // número da última mensagem que a TV já mostrou (null = ainda não buscou)
+
 async function atualizarChat() {
   try {
     const r = await fetch("/api/chat?limite=6&chave=" + encodeURIComponent(CHAVE));
-    if (r.ok) desenharCantinhoChat(document.getElementById("cantinho-chat"), await r.json());
-  } catch { /* sem conexão: tenta de novo daqui a 5 s */ }
+    if (r.ok) {
+      const mensagens = await r.json();
+      desenharCantinhoChat(document.getElementById("cantinho-chat"), mensagens);
+      // Maior número entre as mensagens (0 se não tem nenhuma)
+      const maior = mensagens.length ? mensagens[mensagens.length - 1].id : 0;
+      // Já tinha buscado antes e apareceu número maior? Chegou mensagem nova: toca o som
+      if (ultimoIdChat !== null && maior > ultimoIdChat) tocarSomChat();
+      ultimoIdChat = maior;
+    }  } catch { /* sem conexão: tenta de novo daqui a 5 s */ }
 }
 
 relogio(); setInterval(relogio, 1000);

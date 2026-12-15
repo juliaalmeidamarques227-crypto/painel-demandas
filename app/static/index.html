@@ -7,7 +7,7 @@
 <link rel="icon" href="/static/icone.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/estilo.css?v=4">
+<link rel="stylesheet" href="/static/estilo.css?v=5">
 <style>
   header { padding: 10px 16px; background: var(--cabecalho); color: var(--cabecalho-texto); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
   .marca { display: flex; align-items: center; gap: 12px; flex: 1 1 260px; min-width: 0; }
@@ -376,7 +376,7 @@
 
 <div id="aviso" hidden></div>
 
-<script src="/static/comum.js?v=4"></script>
+<script src="/static/comum.js?v=5"></script>
 <script>
 const estado = { eu: null, painel: null, pessoas: [], editando: null, editandoPessoa: null,
                  novos: { mes: "", clientes: [] }, editandoCliente: null };
@@ -845,6 +845,8 @@ async function buscarMensagens() {
     // Com a aba Chat aberta, busca as últimas de novo para pegar também as reações novas
     const todas = await api("/api/chat?limite=200");
     const mudou = JSON.stringify(todas) !== JSON.stringify(chat.mensagens);
+    // Com a aba Chat aberta: chegou mensagem de outra pessoa? Toca o som
+    if (chat.ultimoId && todas.some(m => m.id > chat.ultimoId && m.autor_id !== estado.eu.id)) tocarSomChat();
     chat.mensagens = todas;
     if (todas.length) chat.ultimoId = todas[todas.length - 1].id;
     if (mudou) desenharChat();
@@ -853,6 +855,8 @@ async function buscarMensagens() {
   const novas = await api("/api/chat?depois=" + chat.ultimoId + (chat.ultimoId ? "" : "&limite=200"));
   if (!novas.length) return;
   const primeiraVez = chat.ultimoId === 0;
+  // Chegou mensagem de outra pessoa? Toca o som (na primeira busca, ao abrir o painel, não toca)
+  if (!primeiraVez && novas.some(m => m.autor_id !== estado.eu.id)) tocarSomChat();
   chat.mensagens.push(...novas);
   chat.ultimoId = novas[novas.length - 1].id;
   if ($("aba-chat").hidden && !primeiraVez) {

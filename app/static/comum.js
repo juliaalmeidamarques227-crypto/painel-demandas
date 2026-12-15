@@ -44,18 +44,22 @@ function iniciais(nome) {
 }
 
 // ---------- cantinho "ao vivo" do chat (Quadro e TV) ----------
-// Mostra as últimas mensagens de HOJE num canto da tela. Sem mensagem hoje, o cantinho some.
+// Mostra as mensagens das últimas 24 h num canto da tela. O cantinho fica sempre visível.
 function desenharCantinhoChat(caixa, mensagens, quantas = 3) {
-  const hoje = new Date().toDateString();
+  const agora = Date.now();
   const deHoje = mensagens
-    .filter(m => new Date(m.criado_em + "Z").toDateString() === hoje)
+    .filter(m => agora - new Date(m.criado_em + "Z") < DIA_MS)
     .slice(-quantas);
+  caixa.hidden = false;  // o cantinho fica sempre visível (com ou sem mensagens)
   const ids = deHoje.map(m => m.id).join(",");
   if (caixa.dataset.ids === ids) return;  // nada mudou: não redesenha
   const jaTinha = new Set((caixa.dataset.ids || "").split(","));
   caixa.dataset.ids = ids;
-  caixa.hidden = deHoje.length === 0;
-  caixa.innerHTML = '<div class="cantinho-titulo">💬 Chat da equipe</div>' + deHoje.map(m => {
+  const sinal = deHoje.length
+    ? '<span class="cantinho-sinal tem">● Nova mensagem</span>'
+    : '<span class="cantinho-sinal">Sem mensagens</span>';
+  const vazio = deHoje.length ? "" : '<div class="cantinho-vazio">Nenhuma mensagem nas últimas 24 h</div>';
+  caixa.innerHTML = '<div class="cantinho-titulo">💬 Chat da equipe ' + sinal + '</div>' + vazio + deHoje.map(m => {   
     const hora = new Date(m.criado_em + "Z").toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
     const nova = jaTinha.has(String(m.id)) ? "" : " nova";  // só a que acabou de chegar ganha a animação
     // Uma linha por mensagem: "Ana 10:32 texto..." (texto longo é cortado com reticências)
@@ -63,4 +67,20 @@ function desenharCantinhoChat(caixa, mensagens, quantas = 3) {
       <b>${esc(m.autor_nome)}</b> <span class="cantinho-hora">${hora}</span> ${esc(m.texto)}
     </div>`;
   }).join("");
+}
+
+// ---------- som de mensagem nova no chat ----------
+// Um "plim" curto, diferente do som do lembrete de reunião.
+function tocarSomChat() {
+  try {
+    const som = new AudioContext();
+    const nota = som.createOscillator();
+    const volume = som.createGain();
+    nota.frequency.value = 660;
+    volume.gain.setValueAtTime(0.2, som.currentTime);
+    volume.gain.exponentialRampToValueAtTime(0.001, som.currentTime + 0.3);
+    nota.connect(volume).connect(som.destination);
+    nota.start();
+    nota.stop(som.currentTime + 0.3);
+  } catch { /* computador sem som: segue sem */ }
 }
