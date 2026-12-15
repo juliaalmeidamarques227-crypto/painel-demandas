@@ -197,3 +197,9 @@ class ReuniaoSaida(BaseModel):
     local: str
     observacao: str
     criado_por: str
+
+
+class OrdemDemandas(BaseModel):
+    """Lista com os números das demandas, na ordem em que a pessoa arrumou a coluna."""
+
+    ids: list[int] = Field(max_length=500)
