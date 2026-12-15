@@ -103,3 +103,14 @@ def test_ordem_das_colunas_segue_o_cadastro(admin, equipe):
     admin.patch(f"/api/pessoas/{equipe['bia']}", json={"ordem": -1})
     nomes = [c["pessoa"]["nome"] for c in admin.get("/api/painel").json()["colunas"]]
     assert nomes[0] == "Bia"
+
+
+def test_arrastar_muda_a_ordem_da_coluna(admin, equipe):
+    a = criar(admin, equipe["ana"], titulo="A")
+    b = criar(admin, equipe["ana"], titulo="B")
+    c = criar(admin, equipe["ana"], titulo="C")
+    r = admin.put("/api/demandas/ordem", json={"ids": [c["id"], a["id"], b["id"]]})
+    assert r.status_code == 204
+    criar(admin, equipe["ana"], titulo="Nova")
+    painel = admin.get("/api/painel").json()
+    assert [x["titulo"] for x in coluna(painel, equipe["ana"])["demandas"]] == ["Nova", "C", "A", "B"]
