@@ -57,6 +57,8 @@ def test_banco_antigo_ganha_a_coluna_pendente():
     motor = create_engine("sqlite://")
     with motor.begin() as conexao:
         conexao.execute(text("CREATE TABLE novos_clientes (id INTEGER PRIMARY KEY, nome VARCHAR(100))"))
+        conexao.execute(text("CREATE TABLE demandas (id INTEGER PRIMARY KEY, titulo VARCHAR(120))"))
+
         conexao.execute(text("INSERT INTO novos_clientes (nome) VALUES ('Padaria')"))
     adicionar_colunas_novas(motor)
     adicionar_colunas_novas(motor)  # rodar de novo não pode dar erro

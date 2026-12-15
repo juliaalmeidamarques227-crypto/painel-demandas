@@ -63,6 +63,10 @@ def adicionar_colunas_novas(motor: Engine) -> None:
     if "pendente" not in colunas:
         with motor.begin() as conexao:
             conexao.execute(text("ALTER TABLE novos_clientes ADD COLUMN pendente BOOLEAN NOT NULL DEFAULT FALSE"))
+    colunas_demandas = {c["name"] for c in inspect(motor).get_columns("demandas")}
+    if "posicao" not in colunas_demandas: 
+        with motor.begin() as conexao:
+            conexao.execute(text("ALTER TABLE demandas ADD COLUMN posicao INTEGER"))
 
 
 def obter_sessao() -> Iterator[Session]:

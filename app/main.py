@@ -22,7 +22,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session, selectinload
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -32,7 +32,7 @@ from .banco import obter_sessao
 from .esquemas import (
     MES, DemandaAlteracao, DemandaEntrada, DemandaSaida, Login, MensagemEntrada,
     MensagemSaida, NovoClienteAlteracao, ReacaoEntrada, NovoClienteEntrada, NovoClienteSaida,
-    NovosClientesDoMes, Painel,
+    NovosClientesDoMes, OrdemDemandas, Painel,
     PessoaAlteracao, PessoaEntrada, PessoaSaida, ReuniaoEntrada, ReuniaoSaida, TrocaSenha,
 )
 from .modelos import EMOJIS_REACAO, Demanda, Mensagem, NovoCliente, Pessoa, Reacao, Reuniao, Status, agora
@@ -276,6 +276,15 @@ def apagar_demanda(demanda_id: int, pessoa: Pessoa = Depends(usuario_logado),
         raise HTTPException(status.HTTP_403_FORBIDDEN,
                             "Só quem é responsável pela demanda (ou o administrador) pode excluir.")
     sessao.delete(d)
+    sessao.commit()
+
+
+@app.put("/api/demandas/ordem", status_code=204)
+def ordenar_demandas(dados: OrdemDemandas, _: Pessoa = Depends(usuario_logado), sessao: Session = Depends(obter_sessao)):
+    """Guarda a ordem dos cartões que a pessoa arrastou na coluna."""
+    for posicao, demanda_id in enumerate(dados.ids):
+        # atualizado_em fica igual: arrumar a ordem não conta como editar a demanda
+        sessao.execute(update(Demanda).where(Demanda.id == demanda_id).values(posicao=posicao, atualizado_em=Demanda.atualizado_em))
     sessao.commit()
 
 
